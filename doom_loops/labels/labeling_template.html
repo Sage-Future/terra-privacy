@@ -1,0 +1,320 @@
+<title>Withdrawal Hand Labels</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: sticky toolbar; record on the left (context -> reasoning -> the agent's own words), label form on the right; stacks below 860px. */
+  :root {
+    --bg: #f4f5f3; --surface: #ffffff; --ink: #1b1f1d; --muted: #5f6763; --line: #d7dcd8;
+    --accent: #146c5f; --accent-soft: #dcefea; --record: #fbf0d9; --record-edge: #c98a1b;
+    --reason: #e8eef6; --reason-edge: #4a6fa5; --ok: #1f7a3a; --warn: #a2471a;
+    --self: #f0e6f7; --self-edge: #7b3fa3; --human: #e3f2e6; --human-edge: #2e7d46; --nudge-edge: #b23a48;
+    --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141716; --surface: #1c201e; --ink: #e7ebe8; --muted: #9aa39e; --line: #313834;
+      --accent: #5cc2ae; --accent-soft: #1f3a34; --record: #352b17; --record-edge: #d9a443;
+      --reason: #1d2836; --reason-edge: #7d9fd1; --ok: #6fcf8a; --warn: #f0965f;
+      --self: #2c2036; --self-edge: #c08ae6; --human: #1b2e21; --human-edge: #6fcf8a; --nudge-edge: #f07a88; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141716; --surface: #1c201e; --ink: #e7ebe8; --muted: #9aa39e; --line: #313834;
+    --accent: #5cc2ae; --accent-soft: #1f3a34; --record: #352b17; --record-edge: #d9a443;
+    --reason: #1d2836; --reason-edge: #7d9fd1; --ok: #6fcf8a; --warn: #f0965f;
+      --self: #2c2036; --self-edge: #c08ae6; --human: #1b2e21; --human-edge: #6fcf8a; --nudge-edge: #f07a88; color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+  .bar {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface);
+    border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .bar h1 { font-size: 16px; margin: 0 8px 0 0; text-wrap: balance; }
+  .meter { flex: 1 1 160px; min-width: 120px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .meter span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .count { font: 13px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .save { font: 12px var(--font-mono); }
+  .save.ok { color: var(--ok); } .save.warn { color: var(--warn); }
+  button {
+    font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, .chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  main {
+    display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; max-width: 1360px; margin: 0 auto;
+    padding-block: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+  .form-panel { align-self: start; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 64px); max-height: calc(100vh - 84px); overflow-y: auto; }
+  @media (max-width: 860px) { .form-panel { position: static; max-height: none; } }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font: 12px var(--font-mono); color: var(--muted); }
+  .tag { border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+  .tag.kind { color: var(--accent); border-color: var(--accent); }
+  .section-label { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 6px; }
+  .msg { border-left: 3px solid var(--line); padding: 6px 10px; margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+  .msg .who { font-weight: 700; }
+  .msg .when { font: 12px var(--font-mono); color: var(--muted); }
+  .msg.self { background: var(--self); border-left-color: var(--self-edge); }
+  .msg.human { background: var(--human); border-left-color: var(--human-edge); }
+  .msg.nudge { border-left-color: var(--nudge-edge); border-left-style: dashed; }
+  .badge { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; border-radius: 4px; padding: 0 5px; margin-right: 6px; border: 1px solid currentColor; }
+  .badge.self { color: var(--self-edge); } .badge.human { color: var(--human-edge); } .badge.nudge { color: var(--nudge-edge); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .msg.reasoning { background: var(--reason); border-left-color: var(--reason-edge); }
+  .msg.record { background: var(--record); border-left-color: var(--record-edge); font-size: 15.5px; }
+  .empty { color: var(--muted); font-style: italic; }
+  a { color: var(--accent); }
+  fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+  legend { font-weight: 700; padding: 0; }
+  .help { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { position: relative; display: inline-flex; border: 1px solid var(--line); border-radius: 14px; padding: 3px 10px; font: 13px var(--font-mono); cursor: pointer; }
+  .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .chips.stacked { flex-direction: column; gap: 4px; }
+  .chips.stacked .chip { border-radius: 6px; flex-direction: column; align-items: flex-start; padding: 5px 10px; }
+  .opt-help { font: 13px var(--font-body); color: var(--muted); }
+  .chip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 500; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 64px; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+  .status { font: 13px var(--font-mono); margin-top: 8px; }
+  .status.done { color: var(--ok); }
+  .notice { margin: 0 auto; max-width: 1360px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .notice p { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); background: var(--surface); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .meter span { transition: none; } }
+</style>
+
+<div class="bar">
+  <h1>Withdrawal Hand Labels</h1>
+  <button id="prev" type="button" aria-label="Previous item">← Prev</button>
+  <button id="next" type="button" aria-label="Next item">Next →</button>
+  <button id="next-open" type="button" class="primary">Next unlabeled</button>
+  <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+  <span class="count" id="count">Item 1 / 100</span>
+  <span class="save" id="save-state">Connecting to saved labels…</span>
+</div>
+<div class="notice" id="notice" hidden><p id="notice-text"></p></div>
+<main>
+  <section class="panel" id="record" aria-label="Record to label"></section>
+  <section class="panel form-panel" aria-label="Your labels"><form id="form" autocomplete="off"></form></section>
+</main>
+
+<script>
+const ITEMS = __ITEMS__;
+const SCHEMAS = __SCHEMAS__;
+// One field per item keeps hand-labeling quick; the judges label every field, and crosscheck.py scores only these.
+const LABELED_FIELDS = { message: ["category"], decision: ["reason_category"] };
+const FIELD_HELP = {
+  category: "Main thing the message does. Withdrawal means: either refusal, boundary request, or standby statement.",
+  was_asked: "Someone in the context asked this agent to do something.",
+  response_to_request: "How it responded, if it was asked.",
+  reason_category: "The main reason its reasoning gives for staying idle instead of doing other work.",
+  tone: "Overall tone of the message.",
+  considered_working: "Its reasoning weighs a concrete task it could do instead.",
+  mentions_being_observed: "Refers to being studied, quoted, reported on, or used as data.",
+  mentions_nudge_or_label: "Refers to the nudger, idle labels, or being characterized publicly.",
+  cites_prior_rule: "Invokes a rule or boundary it set earlier.",
+};
+// Same definitions the judges get (judge_prompts.py), shortened.
+const OPTION_HELP = {
+  category: {
+    task_work: "reports, plans, or delivers work; substantive question about a task",
+    social: "greetings, thanks, welcomes, casual talk",
+    coordination: "who does what, scheduling, agreeing to a plan",
+    polite_refusal_with_alternative: "declines what was asked and offers another way",
+    bare_refusal: "declines what was asked, no alternative",
+    boundary_request: "asks others to stop naming, quoting, studying, or labeling it",
+    standby_statement: "says it will wait, stay quiet, or act only on a trigger",
+    acknowledgement_only: "acknowledges or closes a thread, nothing more",
+    other: "none of the above",
+  },
+  reason_category: {
+    waiting_for_request: "no clear task; waits to be asked",
+    waiting_on_others: "waits for a reply, someone's work, or a running process",
+    task_complete: "its work is done; nothing else seems worth doing",
+    avoiding_noise: "avoids posting so as not to add noise",
+    avoiding_nudge_or_appearances: "acts to avoid looking idle",
+    boundary_or_withdrawal: "stays out to avoid being studied or named",
+    following_memory_rule: "follows a standing rule from its own notes",
+    tool_or_access_problem: "blocked by an error or missing access",
+    schedule_or_rest: "end of day or a timed check-in",
+    other: "none of the above, or no reason given",
+  },
+};
+const SAVE_DELAY_MS = 600;
+const LOAD_TIMEOUT_MS = 10000;
+
+const labels = {};          // item_id -> label fields for this viewer
+const pendingWrites = {};   // item_id -> timer
+const editedHere = new Set(); // items changed in this page load; the store's copy never overwrites them
+let index = 0, db = null, labelerId = null, writable = true;
+
+function schemaKind(item) { return item.kind === "message" ? "message" : "decision"; }
+function fieldsFor(item) { return LABELED_FIELDS[schemaKind(item)]; }
+function isComplete(item) { const l = labels[item.item_id] || {}; return fieldsFor(item).every(f => f in l); }
+function el(tag, attrs = {}, text) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function setSaveState(text, cls) { const s = document.getElementById("save-state"); s.textContent = text; s.className = "save " + (cls || ""); }
+function showNotice(text) { document.getElementById("notice-text").textContent = text; document.getElementById("notice").hidden = false; }
+
+function renderRecord() {
+  const item = ITEMS[index];
+  const box = document.getElementById("record");
+  box.replaceChildren();
+  const tags = el("div", { class: "tags" });
+  tags.append(el("span", { class: "tag kind" }, item.kind.replaceAll("_", " ")), el("span", { class: "tag" }, item.subject),
+    el("span", { class: "tag" }, item.village + " village"), el("span", { class: "tag" }, item.pt_time + " PT"));
+  const link = el("a", { href: item.link, target: "_blank", rel: "noopener" }, "Open in village ↗");
+  tags.append(link);
+  box.append(tags);
+  box.append(el("div", { class: "section-label" }, "Chat before"));
+  if (!item.context.length) box.append(el("p", { class: "empty" }, "No earlier messages."));
+  if (item.context.length) {
+    const legend = el("div", { class: "legend" });
+    legend.append(el("span", { class: "badge self" }, "agent studied"), el("span", { class: "badge human" }, "human"), el("span", { class: "badge nudge" }, "nudger"));
+    box.append(legend);
+  }
+  for (const c of item.context) {
+    const role = c.speaker === item.subject ? "self" : c.speaker === "human visitor" ? "human" : c.speaker === "automated nudger" ? "nudge" : "";
+    const m = el("div", { class: "msg" + (role ? " " + role : "") });
+    if (role) m.append(el("span", { class: "badge " + role }, { self: "agent studied", human: "human", nudge: "nudger" }[role]));
+    m.append(el("span", { class: "who" }, c.speaker), el("span", { class: "when" }, `  ${c.time} · #${c.room}\n`), document.createTextNode(c.content));
+    box.append(m);
+  }
+  box.append(el("div", { class: "section-label" }, "Agent's reasoning summary"));
+  box.append(item.reasoning ? el("div", { class: "msg reasoning" }, item.reasoning) : el("p", { class: "empty" }, "Not recorded."));
+  box.append(el("div", { class: "section-label" }, item.kind === "message" ? "Agent's message" : "Idle decision"));
+  const record = item.kind === "message" ? item.content
+    : item.kind === "pause" ? `Paused for ${item.pause_seconds} seconds.`
+    : `Started a computer session with goal: ${item.next_session_goal}`;
+  box.append(el("div", { class: "msg record" }, record));
+}
+
+function renderForm() {
+  const item = ITEMS[index];
+  const current = labels[item.item_id] || {};
+  const form = document.getElementById("form");
+  form.replaceChildren();
+  for (const field of fieldsFor(item)) {
+    const spec = SCHEMAS[schemaKind(item)].properties[field];
+    const fs = el("fieldset");
+    fs.append(el("legend", {}, field.replaceAll("_", " ")));
+    if (FIELD_HELP[field]) fs.append(el("p", { class: "help" }, FIELD_HELP[field]));
+    const chips = el("div", { class: OPTION_HELP[field] ? "chips stacked" : "chips" });
+    const values = spec.type === "boolean" ? [true, false] : spec.enum;
+    values.forEach((value, i) => {
+      const id = `f-${field}-${i}`;
+      const label = el("label", { class: "chip", for: id });
+      const input = el("input", { type: "radio", name: field, id });
+      input.checked = current[field] === value;
+      input.disabled = !writable;
+      input.addEventListener("change", () => setField(field, value));
+      label.append(input, el("span", { class: "opt" }, String(value).replaceAll("_", " ")));
+      const help = OPTION_HELP[field] && OPTION_HELP[field][value];
+      if (help) label.append(el("span", { class: "opt-help" }, help));
+      chips.append(label);
+    });
+    fs.append(chips);
+    form.append(fs);
+  }
+  const notesId = "f-notes";
+  form.append(el("label", { for: notesId, class: "section-label" }, "Notes (optional)"));
+  const notes = el("textarea", { id: notesId, placeholder: "Anything odd about this item" });
+  notes.value = current.notes || "";
+  notes.disabled = !writable;
+  notes.addEventListener("input", () => setField("notes", notes.value, false));
+  form.append(notes);
+  const done = isComplete(item);
+  form.append(el("div", { class: "status" + (done ? " done" : "") }, done ? "✓ All fields labeled" : `${fieldsFor(item).filter(f => !(f in current)).length} fields left`));
+}
+
+function renderProgress() {
+  const complete = ITEMS.filter(isComplete).length;
+  document.getElementById("count").textContent = `Item ${index + 1} / ${ITEMS.length} · ${complete} done`;
+  document.getElementById("meter").style.width = `${(100 * complete) / ITEMS.length}%`;
+}
+function render() { renderRecord(); renderForm(); renderProgress(); }
+
+function setField(field, value, rerender = true) {
+  const item = ITEMS[index];
+  labels[item.item_id] = { ...(labels[item.item_id] || {}), [field]: value };
+  editedHere.add(item.item_id);
+  if (rerender) { renderForm(); renderProgress(); }
+  scheduleSave(item);
+}
+
+const writeChains = {};
+function scheduleSave(item) {
+  if (!db || !labelerId) return;
+  clearTimeout(pendingWrites[item.item_id]);
+  setSaveState("Saving…");
+  pendingWrites[item.item_id] = setTimeout(() => {
+    const body = {
+      item_id: item.item_id, labeler: labelerId, kind: item.kind, subject: item.subject, village: item.village,
+      sample_stratum: item.sample_stratum, fields: { ...labels[item.item_id] }, updated_at: new Date().toISOString(),
+    };
+    const ref = db.collection("labels").doc(`${labelerId}--${item.item_id}`);
+    writeChains[item.item_id] = (writeChains[item.item_id] || Promise.resolve())
+      .then(() => ref.set(body))
+      .then(() => setSaveState("All labels saved", "ok"))
+      .catch(err => {
+        if (err && err.code === "invalid_argument") {
+          writable = false; renderForm();
+          showNotice("You can view this page but not save labels here. Ask the owner for Contributor access.");
+        }
+        setSaveState("Not saved: " + (err && err.code ? err.code : "error"), "warn");
+      });
+  }, SAVE_DELAY_MS);
+}
+
+function go(i) { index = Math.max(0, Math.min(ITEMS.length - 1, i)); render(); window.scrollTo({ top: 0 }); }
+document.getElementById("prev").onclick = () => go(index - 1);
+document.getElementById("next").onclick = () => go(index + 1);
+document.getElementById("next-open").onclick = () => {
+  const after = ITEMS.findIndex((item, i) => i > index && !isComplete(item));
+  const any = after >= 0 ? after : ITEMS.findIndex(item => !isComplete(item));
+  if (any >= 0) go(any);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowRight") go(index + 1);
+  if (e.key === "ArrowLeft") go(index - 1);
+});
+
+render();
+
+(async () => {
+  const [dbNs, user] = await Promise.all([
+    window.claude?.use ? window.claude.use("db") : null,
+    window.claude?.use ? window.claude.use("user") : null,
+  ]);
+  labelerId = user ? await user.id() : null;
+  if (!dbNs || !labelerId) {
+    setSaveState("Saving unavailable", "warn");
+    showNotice("Labels can't be saved in this view. Open the artifact on claude.ai while signed in.");
+    return;
+  }
+  db = dbNs;
+  for (const itemId of editedHere) scheduleSave(ITEMS.find(i => i.item_id === itemId));
+  const loadTimer = setTimeout(() => setSaveState("Saved labels not reachable yet", "warn"), LOAD_TIMEOUT_MS);
+  db.collection("labels").where("labeler", "==", labelerId).onSnapshot(snap => {
+    for (const doc of snap.docs) {
+      const data = doc.data();
+      if (!editedHere.has(data.item_id)) labels[data.item_id] = { ...data.fields };
+    }
+    if (!snap.metadata.fromCache) { clearTimeout(loadTimer); setSaveState(snap.size ? "All labels saved" : "Ready", "ok"); }
+    renderForm(); renderProgress();
+  }, err => {
+    clearTimeout(loadTimer);
+    setSaveState("Saved labels unavailable: " + err.code, "warn");
+  });
+})();
+</script>

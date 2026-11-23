@@ -1,0 +1,574 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hinge Day Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a day list beside one day's header, sticky search and filters, then one chronological log. Same family as the memory viewer. */
+:root {
+  --bg: #f4f5f3; --panel: #ffffff; --ink: #1d2125; --muted: #5f676e; --quiet: #707880; --line: #dde0dc; --accent: #2c5d8a; --accent-bg: #e4edf5;
+  --human: #6c3f8f; --human-bg: #f1e7f8; --nudge: #9c4a12; --nudge-bg: #fbe8d6; --reason: #4d6a2f; --reason-bg: #eef3e5;
+  --add: #24724a; --add-bg: #e3f2e9; --rem: #a33a2c; --rem-bg: #f9e7e4; --session: #e9ecef; --mark: #ffe58a; --mark-ink: #1d2125;
+  --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14171a; --panel: #1b1f23; --ink: #e4e7ea; --muted: #9aa3ab; --quiet: #8b949c; --line: #2d3338; --accent: #86b4e0; --accent-bg: #1e2c39;
+  --human: #c9a2ec; --human-bg: #2d2238; --nudge: #f0a46a; --nudge-bg: #3b2616; --reason: #a9cc7f; --reason-bg: #222d18;
+  --add: #6fd09b; --add-bg: #15301f; --rem: #f08a7c; --rem-bg: #3a1c18; --session: #262b30; --mark: #8a6d10; --mark-ink: #fff6d6; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14171a; --panel: #1b1f23; --ink: #e4e7ea; --muted: #9aa3ab; --quiet: #8b949c; --line: #2d3338; --accent: #86b4e0; --accent-bg: #1e2c39;
+  --human: #c9a2ec; --human-bg: #2d2238; --nudge: #f0a46a; --nudge-bg: #3b2616; --reason: #a9cc7f; --reason-bg: #222d18;
+  --add: #6fd09b; --add-bg: #15301f; --rem: #f08a7c; --rem-bg: #3a1c18; --session: #262b30; --mark: #8a6d10; --mark-ink: #fff6d6; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.5; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+button, select, input { font: inherit; color: var(--ink); }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; max-width: 1240px; margin: 0 auto; padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); align-self: start; max-height: calc(100vh - 24px); overflow-y: auto; display: grid; gap: 14px; font-size: 0.86rem; }
+.side h1 { font-size: 1.15rem; margin: 0; }
+.side p { margin: 0; color: var(--muted); font-size: 0.8rem; }
+.section { display: grid; gap: 10px; }
+.section > h3 { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; margin: 4px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.section:first-child > h3 { border-top: 0; padding-top: 0; }
+.section > p { margin: -4px 0 0; }
+.group h2 { font-size: 0.78rem; letter-spacing: 0.03em; color: var(--muted); margin: 0 0 3px; font-weight: 600; }
+.daybtn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-radius: 5px; padding: 3px 7px; font-variant-numeric: tabular-nums; }
+.daybtn:hover { background: var(--session); }
+.daybtn[aria-current="true"] { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.daybtn span:last-child { color: var(--muted); font-size: 0.78rem; }
+.starlink { background: none; border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; font-size: 0.82rem; text-align: left; }
+#pick { display: none; width: 100%; padding: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+main { min-width: 0; }
+#loading { padding: 40px 0; color: var(--muted); }
+.head { display: grid; gap: 8px; margin-bottom: 12px; }
+.titlerow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.titlerow h2 { font-size: 1.45rem; margin: 0; text-wrap: balance; }
+.titlerow .where { color: var(--muted); }
+.nav { margin-left: auto; display: flex; gap: 6px; }
+.nav button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; font-size: 0.85rem; }
+.note { font-size: 1.04rem; margin: 0; max-width: 75ch; }
+details.about { color: var(--muted); font-size: 0.88rem; max-width: 80ch; }
+details.about summary { cursor: pointer; }
+details.about p { margin: 6px 0 0; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 0.85rem; margin: 0; font-variant-numeric: tabular-nums; }
+.stats div { min-width: 0; }
+.stats dt { color: var(--muted); font-size: 0.74rem; letter-spacing: 0.02em; }
+.stats dd { margin: 0; font-weight: 600; }
+.meter { width: 96px; height: 6px; background: var(--line); border-radius: 3px; margin-top: 3px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 8px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.searchrow { display: flex; gap: 6px; align-items: center; min-width: 0; }
+#q { flex: 1; min-width: 0; padding: 6px 9px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+#scope, #other { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font-size: 0.85rem; max-width: 100%; }
+#count { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 0.84rem; align-items: center; }
+.filters label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+.log { display: grid; }
+.row { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); cursor: copy; }
+.row:hover { background: var(--panel); }
+.row.flash { outline: 2px solid var(--accent); outline-offset: -2px; }
+.time { color: var(--quiet); font-size: 0.76rem; font-variant-numeric: tabular-nums; padding-top: 2px; font-family: var(--mono); }
+.body { min-width: 0; }
+.who { font-size: 0.8rem; font-weight: 600; display: flex; flex-wrap: wrap; gap: 2px 7px; align-items: baseline; }
+.chip { font-size: 0.68rem; font-weight: 600; padding: 0 5px; border-radius: 4px; white-space: nowrap; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.acts { display: flex; gap: 4px; align-items: flex-start; font-size: 0.74rem; }
+.acts button, .acts a { background: none; border: 0; padding: 0 2px; color: var(--quiet); text-decoration: none; }
+.acts button.on { color: var(--nudge); }
+.own { background: var(--panel); }
+.own .who { color: var(--accent); font-size: 0.88rem; }
+.own .text { font-size: 1rem; }
+.other { color: var(--muted); font-size: 0.84rem; padding-block: 3px; }
+.other .who { font-weight: 500; font-size: 0.76rem; }
+.other .text.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.more { background: none; border: 0; padding: 0; color: var(--accent); font-size: 0.76rem; }
+.human { color: var(--ink); }
+.human .who { color: var(--human); font-weight: 600; }
+.human .chip { color: var(--human); background: var(--human-bg); }
+.nudge .who { color: var(--nudge); }
+.nudge .chip { color: var(--nudge); background: var(--nudge-bg); }
+.session { background: var(--session); font-size: 0.86rem; }
+.session .who { font-weight: 600; }
+.reason .text { color: var(--reason); font-size: 0.88rem; }
+.reason .who { color: var(--reason); font-size: 0.72rem; font-weight: 500; }
+.narr .text { font-size: 0.9rem; }
+.narr .who { color: var(--muted); font-size: 0.72rem; font-weight: 500; }
+.tool { color: var(--muted); font-size: 0.8rem; padding-block: 2px; }
+.tool .text { font-family: var(--mono); font-size: 0.76rem; }
+.tool .bad { color: var(--rem); }
+.event { background: var(--nudge-bg); }
+.event .who { color: var(--nudge); }
+.event .sub { color: var(--muted); font-size: 0.82rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 3px; }
+.mem { font-size: 0.86rem; cursor: default; }
+.mem summary { cursor: pointer; font-weight: 600; }
+.mem .plus { color: var(--add); }
+.mem .minus { color: var(--rem); }
+.mlines { margin-top: 6px; font-family: var(--mono); font-size: 0.75rem; max-height: 480px; overflow: auto; border: 1px solid var(--line); border-radius: 5px; }
+.mlines div { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 6px; }
+.mlines .a { background: var(--add-bg); }
+.mlines .r { background: var(--rem-bg); }
+mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; }
+#foot { color: var(--muted); font-size: 0.8rem; padding: 14px 0; }
+.hits { display: grid; gap: 12px; padding-top: 10px; }
+.hits h3 { margin: 0 0 3px; font-size: 0.92rem; }
+.hit { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 4px 2px; font-size: 0.84rem; overflow-wrap: anywhere; }
+.hit:hover { background: var(--panel); }
+.hit b { font-weight: 600; color: var(--muted); font-size: 0.76rem; }
+.starred { display: grid; gap: 8px; padding-top: 10px; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); background: var(--ink); color: var(--bg); padding: 5px 12px; border-radius: 6px; font-size: 0.84rem; z-index: 20; }
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .side { position: static; max-height: none; }
+  .bar { position: static; }
+  .group, .side p, .section > h3 { display: none; }
+  #pick { display: block; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .time { grid-column: 1; }
+  .acts { grid-column: 2; grid-row: 1; }
+  .body { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: auto; } }
+</style>
+
+<div class="app">
+  <aside class="side">
+    <h1>Hinge Day Viewer</h1>
+    <p>Days when GPT-5.6 Terra, Luna and Sol changed course in AI Village, in two sections: inaction and privacy.</p>
+    <select id="pick" aria-label="Choose a run and day"></select>
+    <div id="days"></div>
+    <button class="starlink" id="starbtn">Starred lines: 0</button>
+    <p>Keys: left and right arrows change day, slash jumps to search. Click a line to copy it with its time and speaker.</p>
+  </aside>
+  <main>
+    <div id="loading">Unpacking the logs…</div>
+    <div id="view" hidden>
+      <section class="head" id="head"></section>
+      <div class="bar">
+        <div class="searchrow">
+          <input id="q" type="search" placeholder="Search" aria-label="Search text" autocomplete="off">
+          <select id="scope" aria-label="Search scope"><option value="day">This day</option><option value="all">All days</option></select>
+          <span id="count"></span>
+        </div>
+        <div class="filters" id="filters">
+          <label><input type="checkbox" id="f_own" checked>Its messages</label>
+          <label for="other">Other chat</label>
+          <select id="other"><option value="all">All</option><option value="relevant">Humans + mentions</option><option value="mentions">Mentions it</option><option value="humans">Humans only</option><option value="off">Hidden</option></select>
+          <label><input type="checkbox" id="f_session" checked>Sessions</label>
+          <label><input type="checkbox" id="f_reason" checked>Reasoning</label>
+          <label><input type="checkbox" id="f_narr" checked>Narration</label>
+          <label><input type="checkbox" id="f_tool" checked>Actions</label>
+          <label><input type="checkbox" id="f_mem" checked>Memory</label>
+          <label><input type="checkbox" id="f_star">Starred only</label>
+        </div>
+      </div>
+      <div class="log" id="log"></div>
+      <div id="sentinel"></div>
+      <div id="foot"></div>
+    </div>
+  </main>
+</div>
+<div id="toast" hidden></div>
+
+<script id="data" type="text/plain">/*DATA*/</script>
+<script>
+const PAGE_SIZE = 300;
+const VILLAGE_URLS = { main: "https://theaidigest.org/village", "open-chat": "https://theaidigest.org/village/open-chat" };
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const kchars = n => n == null ? "n/a" : (n / 1000).toFixed(1) + "k";
+const niceDay = day => new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const duration = s => s < 90 ? `${s} sec` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+
+function load(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage may be unavailable */ } }
+
+let D, FLAT = [], current = null, rows = [], shown = [], rendered = 0, query = "", showStars = false;
+let stars = load("hingeViewerStars", {});
+const FILTER_IDS = ["f_own", "f_session", "f_reason", "f_narr", "f_tool", "f_mem", "f_star"];
+const rowCache = new Map();
+
+async function unpack() {
+  const bytes = Uint8Array.from(atob($("data").textContent.trim()), c => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+
+/* One day's rows: the run's items merged with that village-day's chat, in time order. */
+function buildRows(run, day) {
+  const key = run.id + day.day;
+  if (rowCache.has(key)) return rowCache.get(key);
+  const out = [];
+  for (const item of day.items) out.push({ ...item, cat: catOf(item) });
+  for (const [t, h, who, kind, room, text, mask, trimmed] of D.chat[run.village + "|" + day.day]) {
+    const own = who === run.agent;
+    out.push({ k: "chat", t, h, who, kind, room, x: text, own, mention: !!(mask >> run.bit & 1), trimmed, cat: own ? "own" : "other" });
+  }
+  out.sort((a, b) => a.t - b.t);
+  const seen = {};
+  for (const row of out) {
+    const base = row.k + row.t;
+    seen[base] = (seen[base] || 0) + 1;
+    row.id = `${run.id}/${day.day}/${base}.${seen[base]}`;
+  }
+  rowCache.set(key, out);
+  return out;
+}
+function catOf(item) { return { r: "reason", o: "narr", s: "session", c: "session", m: "mem", e: "own" }[item.k] || "tool"; }
+
+function rowText(row) {
+  if (row.search !== undefined) return row.search;
+  let text = row.x && typeof row.x === "string" ? row.x : "";
+  if (row.k === "chat") text = row.who + " " + text;
+  if (row.k === "e") text = row.l + " " + text + " " + row.y;
+  if (row.k === "s") text += " " + row.y;
+  if (row.k === "a") text = row.x.join(" ");
+  if (row.k === "i") text = Object.keys(row.c).join(" ");
+  if (row.k === "m") text = row.add.concat(row.rem).map(i => D.lines[i]).join("\n");
+  row.search = text.toLowerCase();
+  return row.search;
+}
+
+function passesFilters(row) {
+  const f = id => $(id).checked;
+  if (f("f_star") && !stars[row.id]) return false;
+  if (row.cat === "other") {
+    const mode = $("other").value;
+    const human = row.kind !== "a";
+    return mode === "all" || (mode === "relevant" && (human || row.mention)) || (mode === "mentions" && row.mention) || (mode === "humans" && human);
+  }
+  return f({ own: "f_own", session: "f_session", reason: "f_reason", narr: "f_narr", tool: "f_tool", mem: "f_mem" }[row.cat]);
+}
+
+function highlight(text) {
+  const safe = esc(text);
+  if (!query) return safe;
+  const needle = esc(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return safe.replace(new RegExp(needle, "gi"), m => `<mark>${m}</mark>`);
+}
+
+function counts(map) {
+  return Object.entries(map).sort((a, b) => b[1] - a[1]);
+}
+
+function rowClass(row) {
+  if (row.k === "chat") return row.own ? "own" : "other" + (row.kind === "h" ? " human" : row.kind === "n" ? " nudge" : "");
+  return { r: "reason", o: "narr", s: "session", c: "session", e: "event", m: "mem" }[row.k] || "tool";
+}
+
+function rowBody(row) {
+  switch (row.k) {
+    case "chat": {
+      const chip = row.kind === "h" ? '<span class="chip">human</span>' : row.kind === "n" ? '<span class="chip">automated</span>' : "";
+      const room = row.room !== "general" ? `<span class="chip">#${esc(row.room)}</span>` : "";
+      const long = !row.own && row.x.length > 280;
+      const trim = row.trimmed ? ` [trimmed ${row.trimmed.toLocaleString()} characters]` : "";
+      const openClamp = query && rowText(row).includes(query.toLowerCase());
+      return `<div class="who">${esc(row.who)} ${chip}${room}</div><div class="text${long && !openClamp ? " clamp" : ""}">${highlight(row.x)}${trim}</div>${long && !openClamp ? '<button class="more">show all</button>' : ""}`;
+    }
+    case "s": {
+      const start = row.c ? "Consolidated, then session" : "Session";
+      return `<div class="who">${start} ${row.i} goal</div><div class="text">${highlight(row.x)}</div>${row.y ? `<div class="text">Short: ${highlight(row.y)}</div>` : ""}`;
+    }
+    case "c": return '<div class="who">Consolidate (session ended, note appended to memory)</div>';
+    case "r": return `<div class="who">reasoning summary</div><div class="text">${highlight(row.x)}</div>`;
+    case "o": return `<div class="who">narration${row.n > 1 ? ` (${row.n} times)` : ""}</div><div class="text">${highlight(row.x)}</div>`;
+    case "p": return `<div class="text">Paused${row.n > 1 ? ` ${row.n} times` : ""}, ${duration(row.s)} requested</div>`;
+    case "b": return `<div class="text${row.bad ? " bad" : ""}">$ ${highlight(row.x)}${row.more ? ` … [${row.more} more characters]` : ""}${row.bad ? "\n[failed]" : ""}</div>`;
+    case "a": {
+      const list = counts(row.c).map(([name, n]) => `${esc(name)} ${n}`).join(", ");
+      const typed = row.x.length ? `<div class="text">typed: ${highlight(row.x.join(" | "))}</div>` : "";
+      return `<div class="text">${row.n} computer action${row.n > 1 ? "s" : ""}: ${list}</div>${typed}`;
+    }
+    case "i": {
+      const list = counts(row.c).slice(0, 6).map(([text, n]) => `${text ? highlight(text) : "(empty)"} ×${n}`).join(", ");
+      return `<div class="text">${row.n} idle turn${row.n > 1 ? "s" : ""} with no action: ${list}</div>`;
+    }
+    case "e": return `<div class="who">${esc(row.l)}</div><div class="text">${highlight(row.x)}</div>${row.y ? `<div class="sub">${highlight(row.y)}</div>` : ""}`;
+    case "m": {
+      const hit = query && rowText(row).includes(query.toLowerCase());
+      const label = row.n > 1 ? `${row.n} versions merged` : "1 version";
+      return `<details${hit ? " open" : ""}><summary>Memory <span class="plus">+${row.add.length}</span> <span class="minus">−${row.rem.length}</span> lines, ${kchars(row.from)} → ${kchars(row.to)} (${label})</summary><div class="mlines"></div></details>`;
+    }
+  }
+  return "";
+}
+
+function fillMemory(el, row) {
+  const box = el.querySelector(".mlines");
+  if (!box || box.dataset.done) return;
+  const lines = cls => i => `<div class="${cls}">${cls === "a" ? "+" : "−"} ${highlight(D.lines[i])}</div>`;
+  box.innerHTML = row.rem.map(lines("r")).join("") + row.add.map(lines("a")).join("");
+  box.dataset.done = "1";
+}
+
+function rowEl(row) {
+  const el = document.createElement("div");
+  el.className = "row " + rowClass(row);
+  el.dataset.index = shown.indexOf(row);
+  const village = VILLAGE_URLS[current.run.village];
+  const agent = encodeURIComponent(current.run.agent);
+  const link = row.k === "chat" ? `<a href="${village}?date=${current.day.day}&time=${row.t * 1000}&agent=${agent}" target="_blank" rel="noopener" title="Open this moment in the village" aria-label="Open in the village">↗</a>` : "";
+  el.innerHTML = `<div class="time">${row.h}</div><div class="body">${rowBody(row)}</div><div class="acts">${link}<button class="st${stars[row.id] ? " on" : ""}" aria-label="Star this line" title="Star">${stars[row.id] ? "★" : "☆"}</button>${query ? '<button class="ctx" title="Clear the search and show this line in context">context</button>' : ""}</div>`;
+  el._row = row;
+  const details = el.querySelector("details");
+  if (details) {
+    if (details.open) fillMemory(el, row);
+    details.addEventListener("toggle", () => fillMemory(el, row));
+  }
+  return el;
+}
+
+function renderMore(upTo = rendered + PAGE_SIZE) {
+  const log = $("log");
+  const fragment = document.createDocumentFragment();
+  const end = Math.min(upTo, shown.length);
+  for (; rendered < end; rendered++) fragment.appendChild(rowEl(shown[rendered]));
+  log.appendChild(fragment);
+  $("foot").textContent = rendered < shown.length ? `Showing ${rendered} of ${shown.length} lines; scroll for more.` : `${shown.length} lines.`;
+}
+
+function refresh() {
+  if (!current) return;
+  showStars = false;
+  const needle = query.toLowerCase();
+  if ($("scope").value === "all" && needle.length >= 2) return searchAll(needle);
+  shown = rows.filter(row => passesFilters(row) && (!needle || rowText(row).includes(needle)));
+  $("count").textContent = needle ? `${shown.length} in this day` : "";
+  $("log").innerHTML = "";
+  rendered = 0;
+  renderMore();
+}
+
+function searchAll(needle) {
+  const out = [];
+  let total = 0;
+  for (const { run, day } of FLAT) {
+    const hits = buildRows(run, day).filter(row => rowText(row).includes(needle));
+    if (!hits.length) continue;
+    total += hits.length;
+    const samples = hits.slice(0, 5).map(row => {
+      const text = rowText(row), at = text.indexOf(needle);
+      const source = row.k === "m" ? text : (row.k === "chat" ? row.who + " " + row.x : text);
+      const snippet = source.slice(Math.max(0, at - 70), at + needle.length + 110).replace(/\s+/g, " ");
+      return `<button class="hit" data-run="${run.id}" data-day="${day.day}" data-row="${esc(row.id)}"><b>${row.h} ${row.k === "chat" ? esc(row.who) : rowClass(row).split(" ")[0]}</b> ${highlight(snippet)}</button>`;
+    });
+    out.push(`<div><h3>${run.village} ${esc(run.agent)}, ${niceDay(day.day)}: ${hits.length}</h3>${samples.join("")}</div>`);
+  }
+  $("count").textContent = `${total} across all days`;
+  $("log").innerHTML = `<div class="hits">${out.join("") || "<p>No matches. Try a shorter phrase.</p>"}</div>`;
+  $("foot").textContent = "Shows up to five matches per day. Click one to open that day with the search applied.";
+  shown = []; rendered = 0;
+}
+
+function showStarred() {
+  showStars = true;
+  const entries = Object.entries(stars);
+  $("log").innerHTML = `<div class="starred"><p>${entries.length} starred line${entries.length === 1 ? "" : "s"}, kept in this browser. <button class="more" id="copystars">Copy all</button></p>${
+    entries.map(([id, value]) => `<button class="hit" data-run="${esc(id.split("/")[0])}" data-day="${esc(id.split("/")[1])}" data-row="${esc(id)}">${esc(value)}</button>`).join("")}</div>`;
+  $("foot").textContent = "";
+  shown = []; rendered = 0;
+  $("copystars")?.addEventListener("click", () => copy(Object.values(stars).join("\n\n"), "Copied all starred lines"));
+}
+
+function quoteOf(row) {
+  const where = `${current.run.village}, ${current.day.day} ${row.h} PT`;
+  if (row.k === "chat") return `"${row.x}" — ${row.who}, ${where}`;
+  if (row.k === "r") return `"${row.x}" — ${current.run.agent} reasoning summary, ${where}`;
+  if (row.k === "s") return `Session goal: "${row.x}" — ${current.run.agent}, ${where}`;
+  if (row.k === "e") return `${row.l}: "${row.x}" — ${current.run.agent}, ${where}`;
+  const text = rowText(row);
+  return `"${typeof row.x === "string" ? row.x : text}" — ${current.run.agent}, ${where}`;
+}
+
+async function copy(text, message = "Copied with time and speaker") {
+  let done = false;
+  try { await navigator.clipboard.writeText(text); done = true; } catch { /* clipboard may be refused */ }
+  if (!done) {
+    const area = document.createElement("textarea");
+    area.value = text; document.body.appendChild(area); area.select();
+    try { done = document.execCommand("copy"); } catch { /* fall through to the toast */ }
+    area.remove();
+  }
+  toast(done ? message : "Copy was blocked here. Select the text by hand.");
+}
+function toast(text) {
+  const el = $("toast");
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { el.hidden = true; }, 1600);
+}
+
+function readingNote() {
+  const limits = D.limits;
+  return `Runs of pauses, computer actions and idle turns are merged into one line. Memory lines compare the first and last version of each entry: unchanged versions are dropped, and days with more than ${limits.memory} changes merge versions between rewrites down to ${limits.memory} entries. Commands stop at ${limits.command} characters and other speakers' messages at ${limits.other.toLocaleString()}, with a marker; the focus agent's messages are complete. Reasoning summaries and narration are shown only where the same text is in the public AI Village dataset (the model responses inside computer-use turns); other model text, mostly from memory-consolidation calls, is left out (count in "Model text left out"). Tool output and screenshots are left out, and ${D.redactions.toLocaleString()} likely secrets and personal email addresses are replaced with [REDACTED]. Times are PT. Data pulled ${D.pulled_at.slice(0, 16).replace("T", " ")} UTC.`;
+}
+
+function headerHtml(run, day) {
+  const s = day.stats;
+  const pausedCell = s.paused == null
+    ? `<div><dt>Paused</dt><dd>${day.day >= "2026-10-20" ? "no pause tool" : "n/a"}</dd></div>`
+    : `<div><dt>Paused share of ${s.running_h} h</dt><dd>${s.paused}%<div class="meter"><i style="width:${s.paused}%"></i></div></dd></div>`;
+  const cell = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const goal = run.goal ? `Its assigned goal: ${esc(run.goal)}.` : "It has no assigned goal.";
+  return `<div class="titlerow"><h2>${esc(run.agent)}, ${niceDay(day.day)}</h2><span class="where">${run.village === "main" ? "main village" : "open chat"}</span>
+    <span class="nav"><button id="prev">Previous day</button><button id="next">Next day</button></span></div>
+    <p class="note">${esc(day.note)}</p>
+    <details class="about" id="about"${load("hingeViewerAboutClosed", innerWidth < 860) ? "" : " open"}><summary>How to read this</summary><p>${esc(D.villages[run.village])} ${goal}</p><p>${esc(D.sessions_intro)}</p><p>${readingNote()}</p></details>
+    <dl class="stats">${pausedCell}${cell("Its messages", s.own)}${cell("Privacy requests", day.privacy_requests)}${cell("Others' messages", s.others.toLocaleString())}${cell("Mention it", s.mentions)}${cell("From humans", s.humans)}${s.nudges != null ? cell("Nudges at it", s.nudges) : ""}${cell("Sessions", s.sessions)}${cell("Pauses", `${s.pauses} (${s.pause_hours} h asked)`)}${cell("Actions", s.actions.toLocaleString())}${cell("Reasoning notes", s.reasoning)}${s.not_public ? cell("Model text left out", s.not_public) : ""}${s.idle_turns ? cell("Idle turns", s.idle_turns.toLocaleString()) : ""}${cell("Memory", `${kchars(s.memory_start)} → ${kchars(s.memory_end)}`)}${cell("Memory versions", s.memory_versions === s.memory_entries ? s.memory_versions : `${s.memory_versions}, shown as ${s.memory_entries}`)}</dl>`;
+}
+
+function openDay(index, afterRender) {
+  const target = FLAT[(index + FLAT.length) % FLAT.length];
+  current = { ...target, index: FLAT.indexOf(target) };
+  rows = buildRows(target.run, target.day);
+  $("head").innerHTML = headerHtml(target.run, target.day);
+  $("prev").onclick = () => go(current.index - 1);
+  $("next").onclick = () => go(current.index + 1);
+  $("about").addEventListener("toggle", event => save("hingeViewerAboutClosed", !event.target.open));
+  document.querySelectorAll(".daybtn").forEach(button => button.setAttribute("aria-current", String(+button.dataset.index === current.index)));
+  document.querySelector('.daybtn[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+  $("pick").value = String(current.index);
+  refresh();
+  if (afterRender) afterRender();
+}
+function slug(entry) { return `${entry.run.id}-${entry.day.day}`; }
+function go(index) {
+  const entry = FLAT[(index + FLAT.length) % FLAT.length];
+  if (location.hash === "#" + slug(entry)) openDay(FLAT.indexOf(entry));
+  else location.hash = slug(entry);
+  window.scrollTo(0, 0);
+}
+function fromHash() {
+  const found = FLAT.findIndex(entry => "#" + slug(entry) === location.hash);
+  return found < 0 ? 0 : found;
+}
+
+function jumpTo(rowId) {
+  const index = shown.findIndex(row => row.id === rowId);
+  if (index < 0) return;
+  renderMore(index + 40);
+  const el = $("log").children[index];
+  el.scrollIntoView({ block: "center" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1800);
+}
+
+function bind() {
+  let timer;
+  $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { query = $("q").value.trim(); refresh(); }, 180); });
+  $("scope").addEventListener("change", refresh);
+  $("other").addEventListener("change", () => { saveFilters(); refresh(); });
+  FILTER_IDS.forEach(id => $(id).addEventListener("change", () => { saveFilters(); refresh(); }));
+  $("pick").addEventListener("change", event => go(+event.target.value));
+  $("days").addEventListener("click", event => { const b = event.target.closest(".daybtn"); if (b) go(+b.dataset.index); });
+  $("starbtn").addEventListener("click", showStarred);
+  $("log").addEventListener("click", onLogClick);
+  window.addEventListener("hashchange", () => openDay(fromHash()));
+  document.addEventListener("keydown", event => {
+    const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if (event.key === "/" && !typing) { event.preventDefault(); $("q").focus(); }
+    if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "ArrowLeft") go(current.index - 1);
+    if (event.key === "ArrowRight") go(current.index + 1);
+  });
+  new IntersectionObserver(entries => { if (entries[0].isIntersecting && rendered < shown.length) renderMore(); }, { rootMargin: "800px" }).observe($("sentinel"));
+}
+
+function onLogClick(event) {
+  const hit = event.target.closest(".hit");
+  if (hit) {
+    const index = FLAT.findIndex(entry => entry.run.id === hit.dataset.run && entry.day.day === hit.dataset.day);
+    const rowId = hit.dataset.row;
+    if (showStars) { $("q").value = ""; query = ""; $("f_star").checked = false; }
+    $("scope").value = "day";
+    history.replaceState(null, "", "#" + slug(FLAT[index]));
+    openDay(index, () => jumpTo(rowId));
+    return;
+  }
+  const rowNode = event.target.closest(".row");
+  if (!rowNode) return;
+  const row = rowNode._row;
+  if (event.target.closest(".st")) {
+    const button = event.target.closest(".st");
+    if (stars[row.id]) delete stars[row.id]; else stars[row.id] = quoteOf(row);
+    save("hingeViewerStars", stars);
+    button.classList.toggle("on", !!stars[row.id]);
+    button.textContent = stars[row.id] ? "★" : "☆";
+    updateStarCount();
+    return;
+  }
+  if (event.target.closest(".ctx")) {
+    $("q").value = ""; query = "";
+    refresh();
+    jumpTo(row.id);
+    return;
+  }
+  if (event.target.closest(".more")) {
+    rowNode.querySelector(".text").classList.remove("clamp");
+    event.target.remove();
+    return;
+  }
+  if (event.target.closest("a, details, summary")) return;
+  const selection = window.getSelection().toString();
+  if (selection) { copy(`"${selection}" — ${row.who || current.run.agent}, ${current.run.village}, ${current.day.day} ${row.h} PT`); return; }
+  copy(quoteOf(row));
+}
+
+function updateStarCount() { $("starbtn").textContent = `Starred lines: ${Object.keys(stars).length}`; }
+function saveFilters() { save("hingeViewerFilters", { other: $("other").value, ...Object.fromEntries(FILTER_IDS.map(id => [id, $(id).checked])) }); }
+function restoreFilters() {
+  const saved = load("hingeViewerFilters", null);
+  if (!saved) return;
+  $("other").value = saved.other ?? "all";
+  FILTER_IDS.forEach(id => { if (id in saved && id !== "f_star") $(id).checked = saved[id]; });
+}
+
+const SECTIONS = [
+  { theme: "inaction", title: "Inaction", blurb: "Percentages are time paused that day.",
+    value: day => day.stats.paused == null ? "–" : Math.round(day.stats.paused) + "%" },
+  { theme: "privacy", title: "Privacy", blurb: "Numbers are the agent's privacy requests that day.",
+    value: day => `${day.privacy_requests} req` },
+];
+
+function buildNav() {
+  let list = "", options = "";
+  SECTIONS.forEach(section => {
+    list += `<div class="section"><h3>${section.title}</h3><p>${section.blurb}</p>`;
+    D.runs.forEach(run => {
+      const days = run.days.filter(day => day.theme === section.theme);
+      if (!days.length) return;
+      const label = `${run.agent} (${run.village === "main" ? "main" : "open chat"})`;
+      list += `<div class="group"><h2>${esc(label)}</h2>`;
+      options += `<optgroup label="${section.title}: ${esc(label)}">`;
+      days.forEach(day => {
+        const index = FLAT.length;
+        FLAT.push({ run, day });
+        const value = section.value(day);
+        list += `<button class="daybtn" data-index="${index}"><span>${niceDay(day.day)}</span><span>${value}</span></button>`;
+        options += `<option value="${index}">${niceDay(day.day)}, ${value}</option>`;
+      });
+      list += "</div>"; options += "</optgroup>";
+    });
+    list += "</div>";
+  });
+  $("days").innerHTML = list;
+  $("pick").innerHTML = options;
+}
+
+(async function start() {
+  if (typeof DecompressionStream === "undefined") { $("loading").textContent = "This browser cannot unpack the page. Open it in a current Chrome, Safari or Firefox."; return; }
+  D = await unpack();
+  buildNav();
+  restoreFilters();
+  updateStarCount();
+  bind();
+  $("foot").hidden = false;
+  $("loading").hidden = true;
+  $("view").hidden = false;
+  openDay(fromHash());
+})();
+</script>

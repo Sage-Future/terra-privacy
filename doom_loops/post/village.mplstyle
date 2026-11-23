@@ -1,0 +1,31 @@
+# Matplotlib style after the AI Village site (agent-village/tailwind.config.ts and app/layout.tsx):
+# cream page background, Tailwind gray text, Source Sans 3 body text (Lora headings are set in village_style.py).
+# Colors for marks come from village_style.py, not from the cycle below, so each entity keeps its color.
+
+figure.facecolor: fffef8
+axes.facecolor: fffef8
+savefig.facecolor: fffef8
+legend.facecolor: fffef8
+
+text.color: 374151
+axes.labelcolor: 374151
+axes.titlecolor: 1f2937
+xtick.color: 6b7280
+ytick.color: 6b7280
+xtick.labelcolor: 374151
+ytick.labelcolor: 374151
+
+axes.edgecolor: d1d5db
+axes.linewidth: 1.0
+axes.spines.top: False
+axes.spines.right: False
+grid.color: e5e7eb
+grid.linewidth: 0.8
+legend.edgecolor: e5e7eb
+
+font.family: sans-serif
+font.sans-serif: Source Sans 3, Source Sans Pro, Helvetica Neue, Helvetica, Arial, DejaVu Sans
+axes.titleweight: semibold
+
+# primary-600, primary-800, accent-600 (see village_style.py)
+axes.prop_cycle: cycler('color', ['F18524', '9A4E0A', '678B3E'])

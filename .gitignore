@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.DS_Store
+.env
+data/
+logs/
+# the author's private notes
+context/
+# Generated reports and viewers quote village chat, agent reasoning and memories in bulk:
+# they stay on this machine. Only the figures are tracked.
+outputs/*
+!outputs/figures/
+# the built transcript viewer (share the file itself; see viewer/README.md)
+viewer/hinge_viewer.html

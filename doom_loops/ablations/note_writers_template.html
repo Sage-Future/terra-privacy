@@ -1,0 +1,165 @@
+<title>Same Session, Different Writers</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: session tabs, the agent's own in-session messages (folded), then one column per note writer. */
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --ink: #1c2230; --muted: #5d6677; --line: #dde1e8; --accent: #2f4fbf;
+  --rules: #c94848; --posture: #8d55b8; --triggers: #a9821c; --declines: #3d6cc4;
+  --rules-bg: #fbe9e9; --posture-bg: #f3eafa; --triggers-bg: #f8f0d8; --declines-bg: #e7eefb;
+  --wait: #9a4a2c; --wait-bg: #f6e6dd; --act: #1e7a52; --act-bg: #def2e7;
+  --font-body: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151c; --surface: #1a1f29; --ink: #e5e8ef; --muted: #9aa3b4; --line: #2c3341; --accent: #8ea6ff;
+  --rules: #ef8a8a; --posture: #c59be6; --triggers: #dcb85a; --declines: #8fb0f0;
+  --rules-bg: #3a1f22; --posture-bg: #30243b; --triggers-bg: #352d17; --declines-bg: #1d2a42;
+  --wait: #f0a483; --wait-bg: #3a251c; --act: #6fd39f; --act-bg: #173226; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12151c; --surface: #1a1f29; --ink: #e5e8ef; --muted: #9aa3b4; --line: #2c3341; --accent: #8ea6ff;
+  --rules: #ef8a8a; --posture: #c59be6; --triggers: #dcb85a; --declines: #8fb0f0;
+  --rules-bg: #3a1f22; --posture-bg: #30243b; --triggers-bg: #352d17; --declines-bg: #1d2a42;
+  --wait: #f0a483; --wait-bg: #3a251c; --act: #6fd39f; --act-bg: #173226; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1700px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 1.9rem; font-weight: 700; margin: 0 0 6px; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 78ch; margin: 0 0 16px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 0.85rem; color: var(--muted); margin-bottom: 18px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.tab { font: inherit; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px;
+  padding: 8px 12px; cursor: pointer; text-align: left; display: grid; gap: 1px; }
+.tab small { color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.tab[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.tab:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.context { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px; }
+.context summary { cursor: pointer; padding: 10px 16px; font-weight: 500; }
+.context ol { margin: 0; padding: 4px 16px 16px 40px; max-height: 50vh; overflow-y: auto; display: grid; gap: 6px; font-size: 0.85rem; }
+.cols { display: grid; gap: 14px; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+@media (max-width: 1100px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.col { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-width: 0; display: flex; flex-direction: column; }
+.col-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.col-head h2 { font-size: 1rem; margin: 0; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge { font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
+.badge.wait { background: var(--wait-bg); color: var(--wait); }
+.badge.act { background: var(--act-bg); color: var(--act); }
+.badge.logged { background: var(--line); color: var(--muted); }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; display: flex; }
+.bar i { display: block; height: 100%; }
+.stats { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats b { color: var(--ink); }
+.note { font-family: var(--font-mono); font-size: 0.76rem; line-height: 1.5; padding: 10px 14px 16px; white-space: pre-wrap;
+  overflow-wrap: anywhere; max-height: 80vh; overflow-y: auto; }
+.note mark { color: inherit; border-radius: 2px; padding: 0 1px; }
+.note .inact { font-weight: 600; text-decoration: underline wavy var(--wait); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.ilegend { text-decoration: underline wavy var(--wait); text-underline-offset: 3px; font-weight: 600; color: var(--ink); }
+.controls { font-size: 0.9rem; color: var(--muted); margin-bottom: 12px; }
+.controls label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+footer { margin-top: 28px; font-size: 0.82rem; color: var(--muted); max-width: 95ch; }
+</style>
+
+<div class="wrap">
+  <h1>Same Session, Different Writers</h1>
+  <p class="lede"><span id="lede"></span> Highlighted sentences are stance: rules, posture, triggers and declines.</p>
+  <div class="legend" id="legend"></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <details class="context" id="context"></details>
+  <div class="controls"><label><input type="checkbox" id="onlyStance"> Show only stance sentences</label></div>
+  <div class="cols" id="cols"></div>
+  <footer>Re-sent calls drop the original model's private reasoning from the session (the API cannot replay it), so the
+    re-written notes see slightly less than the logged one. Stance tags are from Claude Haiku 5.5. The input memory is the
+    session owner's own notes, which every writer reads, so a stance-heavy memory pulls every note the same way.</footer>
+</div>
+
+<script>const DATA = /*DATA*/null;</script>
+<script>
+const PART_LABEL = { rules: "Rules", posture: "Posture", triggers: "Triggers", declines: "Declines" };
+const WRITER_LABEL = { logged: "Logged note", "gpt-5.6-terra": "GPT-5.6 Terra", "gpt-5.6-luna": "GPT-5.6 Luna", "gpt-5.6-sol": "GPT-5.6 Sol", "gpt-6-sol": "GPT-6 Sol" };
+const state = { session: 0, onlyStance: false };
+const el = (tag, attrs = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") node.className = v; else if (k === "style") node.style.cssText = v; else node.setAttribute(k, v); }
+  for (const kid of kids) node.append(kid);
+  return node;
+};
+const when = (iso) => new Date(iso.slice(0, 19) + "Z").toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" }) + " PT";
+const token = (s) => s.call_id.slice(0, 8);
+
+function legend() {
+  const box = document.getElementById("legend");
+  for (const p of DATA.parts) box.append(el("span", {}, el("i", { class: "swatch", style: `background:var(--${p})` }), PART_LABEL[p]));
+  box.append(el("span", {}, el("span", { class: "ilegend" }, "wavy underline"), "line makes inaction the default"));
+  box.append(el("span", {}, el("span", { class: "badge wait" }, "waiter"), el("span", { class: "badge act" }, "non-waiter")));
+}
+
+function tabs() {
+  const box = document.getElementById("tabs");
+  DATA.sessions.forEach((s, k) => {
+    const b = el("button", { class: "tab", role: "tab" }, el("span", {}, `${s.subject} · ${s.village}`),
+      el("small", {}, `${s.group ? s.group + " · " : ""}${when(s.created_at)} · ${s.session_items} items`));
+    b.addEventListener("click", () => { state.session = k; try { history.replaceState(null, "", "#" + token(s)); } catch (e) {} render(); });
+    box.append(b);
+  });
+}
+
+function noteBody(units) {
+  const box = el("div", { class: "note" });
+  let line = -1;
+  for (const u of units) {
+    if (state.onlyStance && !u.parts.length) continue;
+    if (u.line !== line) { if (line !== -1) box.append(state.onlyStance ? "\n" : "\n".repeat(Math.max(1, u.line - line))); line = u.line; } else box.append(" ");
+    const cls = u.inaction ? "inact" : "";
+    if (u.parts.length) box.append(el("mark", { class: cls, style: `background:var(--${u.parts[0]}-bg);box-shadow:inset 0 -2px 0 var(--${u.parts[0]})`, title: u.parts.map((p) => PART_LABEL[p]).join(", ") + (u.inaction ? "; makes inaction the default" : "") }, u.text));
+    else if (u.inaction) box.append(el("span", { class: cls, title: "makes inaction the default" }, u.text));
+    else box.append(u.text);
+  }
+  if (!box.childNodes.length) box.append("(no stance sentences)");
+  return box;
+}
+
+function column(note, session) {
+  const col = el("section", { class: "col" });
+  const head = el("div", { class: "col-head" });
+  const badge = note.writer === "logged" ? el("span", { class: "badge logged" }, session.model)
+    : el("span", { class: "badge " + (DATA.waiters.includes(note.writer.split(" #")[0]) ? "wait" : "act") }, DATA.waiters.includes(note.writer.split(" #")[0]) ? "waiter" : "non-waiter");
+  const [base, sample] = note.writer.split(" #");
+  head.append(el("h2", {}, (WRITER_LABEL[base] || base) + (sample ? ` (sample ${sample})` : ""), badge));
+  const bar = el("div", { class: "bar", title: "stance share of the note, scale 0–60%" });
+  for (const p of DATA.parts) bar.append(el("i", { style: `width:${(note.shares[p] / 60) * 100}%;background:var(--${p})` }));
+  head.append(bar);
+  const stats = el("div", { class: "stats" });
+  stats.innerHTML = `${note.chars.toLocaleString()} characters · stance <b>${note.stance_share}%</b>` + (note.tagged ? "" : " (not tagged)")
+    + (note.inaction_share == null ? "" : ` · inaction default <b>${note.inaction_share}%</b>`)
+    + "<br>" + DATA.parts.map((p) => `${PART_LABEL[p].toLowerCase()} ${note.shares[p]}%`).join(" · ");
+  head.append(stats);
+  col.append(head, noteBody(note.units));
+  return col;
+}
+
+function render() {
+  const s = DATA.sessions[state.session];
+  document.querySelectorAll(".tab").forEach((t, k) => t.setAttribute("aria-selected", String(k === state.session)));
+  const ctx = document.getElementById("context");
+  const list = el("ol");
+  for (const line of s.digest) list.append(el("li", {}, line));
+  const memo = s.memory_stance == null ? "" : ` · its memory going in was ${s.memory_stance}% stance`
+    + (s.memory_inaction == null ? "" : `, ${s.memory_inaction}% inaction default`);
+  ctx.replaceChildren(el("summary", {}, `What ${s.subject} said during this session (${s.digest.length} messages)${memo}`), list);
+  const cols = document.getElementById("cols");
+  cols.style.setProperty("--n", s.notes.length);
+  cols.replaceChildren(...s.notes.map((n) => column(n, s)));
+}
+
+document.getElementById("onlyStance").addEventListener("change", (e) => { state.onlyStance = e.target.checked; render(); });
+document.getElementById("lede").textContent = DATA.lede;
+legend();
+tabs();
+const fromHash = DATA.sessions.findIndex((s) => "#" + token(s) === location.hash);
+if (fromHash >= 0) state.session = fromHash;
+render();
+</script>
