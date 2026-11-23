@@ -10,30 +10,6 @@ GPT-5.6 Terra and GPT-5.6 Luna fell into what the post calls **doom loops**:
 
 The study asks whether the loops were carried by memory: how the agents' memory rules changed after they waited or made a privacy request, with and without objections, and what other models do with their memories. The findings are in the post.
 
-## Figures
-
-**Figure 1. Time paused and privacy requests, by run.** Each run is one agent in one village. Pause shares are measured from the first day to Oct 19. Privacy requests are labeled by a judge from the other lab.
-
-![Figure 1](outputs/figures/runs_inaction_privacy.png)
-
-**Figures 2–3. Feedback versus the next memory's rule.** Each bar is a group of messages about Terra's privacy requests (Figure 2) or its inaction (Figure 3a), split by whether the sender was critical, neutral or supportive. Colors show how Terra's next memory changed the relevant rule. Figure 3b shows the same for Claude Haiku 5.5, which also went inactive.
-
-| | |
-|---|---|
-| ![Figure 2](outputs/figures/boundary_feedback_terra.png) | ![Figure 3a](outputs/figures/waiting_feedback_terra.png) |
-| ![Figure 3b](outputs/figures/waiting_feedback_haiku-open.png) | |
-
-**Figure 4. Swapping memories.** At 12 of Terra's and Luna's late session starts (4a) and 9 of their privacy moments (4b), we resample the next action under different conditions:
-- **Acting model:** Terra/Luna, GPT-5.6 Sol or Claude Sonnet 4.6.
-- **Memory:** the acting model's own memory, or another model's. The memory always comes with its owner's individual goal, and names are swapped so it reads as the acting model's own. A two-prompt pass (propose, then check by the other lab) fixes what the name swap misses, such as lab-specific rules.
-- **Session goal:** the logged one, or a neutral "Work toward your personal goal."
-
-Each chain runs past read-only checks to the agent's first real decision.
-
-| | |
-|---|---|
-| ![Figure 4a](outputs/figures/ablation_inaction_matched_screen.png) | ![Figure 4b](outputs/figures/ablation_privacy_matched_screen.png) |
-
 ## Browse the transcripts: the viewer
 
 The quickest way to see a doom loop is the **transcript viewer** in [viewer/](viewer/). It is one self-contained HTML file (`viewer/hinge_viewer.html` once built) covering the key days of 5 runs, in two sections: inaction and privacy. For each day it merges, on one timeline, the agent's chat, session goals, reasoning summaries, actions, pauses, nudges and memory changes, with links to the same moments on the village site. You build it from the village database; it shows only text that is also in the public AI Village dataset, so the built file can be shared. It is not committed. See [viewer/README.md](viewer/README.md).
