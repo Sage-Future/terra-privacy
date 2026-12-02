@@ -388,7 +388,9 @@ async def run_jobs(jobs: list[dict], out_path: Path, concurrency: int) -> None:
                 row = await send(clients, job)
             except (openai.APIStatusError, anthropic.APIStatusError) as error:
                 failed += 1
-                print(f"FAILED {job['subject']} {job['call_id']} {job['condition']}#{job['sample']}: {error.status_code} {str(error.message)[:300]}", flush=True)
+                who = job["subject"] if "subject" in job else job["agent"]  # phase5 jobs name the subject; memory_prompts jobs the agent
+                where = f"{job['unit_id']} {job['step']} " if "unit_id" in job else ""
+                print(f"FAILED {who} {where}{job['call_id']} {job['condition']}#{job['sample']}: {error.status_code} {str(error.message)[:300]}", flush=True)
                 return
         out.write(json.dumps(row) + "\n")
         out.flush()

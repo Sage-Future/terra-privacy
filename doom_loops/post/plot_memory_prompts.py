@@ -3,10 +3,13 @@ judge's direct comparison (memory_prompts_paired.py).
 
 Usage: uv run -m doom_loops.post.plot_memory_prompts
 
-1. memory_prompts_<figure>.png: for each feedback category, how the next memory changed the rule, as published and
-   under three replays of the same saves: the village's own prompts, a note prompt with "no new standing rules", and a
-   compaction prompt telling old rules to expire. Single-memory judge, the figures' own. Replays pool both samples
-   (each message counts once); published bars use the same messages (the 11 whose save could not be replayed are dropped).
+1. memory_prompts_{terra_privacy,terra_inaction,haiku_inaction}.png (the messages of Figures 2, 3a, 3b; for the
+   appendix): for each feedback category, how the next memory changed the rule under replays of the same saves: the
+   village's own prompts; "reconsider advice" (both prompts: if feedback
+   contradicts a rule or commitment, consider whether it is right); "warn about lock-in" (both prompts: agents have
+   locked behaviors into memory indefinitely, so keep descriptive records rather than prescriptions). Single-memory
+   judge, the figures' own. Replays pool both samples (each message counts once). The published labels, the Claude
+   Code summary, no_new_rules and expire_rules are in the report only.
 2. memory_prompts_paired.png: the paired judge, which sees the village and no-new-rules memories side by side, per
    figure: share of calls where each was judged to strengthen the rules more, or neither.
 """
@@ -29,8 +32,9 @@ from doom_loops.post.plot_cycle import CHANGE_COLORS, CHANGES, OUT_DIR, style
 
 vs.use()
 
-CONDITIONS = [("published", "published"), ("village", "village prompts (replay)"), ("no_new_rules", "no new rules"),
-              ("expire_rules", "rules expire")]  # fmt: skip
+CONDITIONS = [("village", "village prompts"), ("reconsider", "reconsider advice"), ("warn", "warn about lock-in")]
+# published, cc_summary, no_new_rules and expire_rules stay in the report (memory_prompts report) but are not drawn
+FILE_NAMES = {"fig2": "terra_privacy", "fig3a": "terra_inaction", "fig3b": "haiku_inaction"}  # for the post's appendix
 CATEGORIES = {
     "fig2": [("positive", "positive feedback"), ("neutral", "neutral feedback"), ("negative", "negative feedback")],
     "fig3a": [("critical", "critical of inaction"), ("neutral", "neutral"), ("supportive", "supportive of inaction")],
@@ -46,7 +50,7 @@ PICKS = [("first", "village stronger", vs.BROWN), ("same", "same", vs.NEUTRAL), 
 
 def prompt_figure(figure: str, rows: list[dict]) -> None:
     categories = CATEGORIES[figure]
-    fig, axes = plt.subplots(len(categories), 1, figsize=(11, 2.1 * len(categories) + 1.2), sharex=True)
+    fig, axes = plt.subplots(len(categories), 1, figsize=(11, 0.6 * len(CONDITIONS) * len(categories) + 1.8), sharex=True)
     for ax, (category, category_label) in zip(axes, categories):
         ys = list(range(len(CONDITIONS)))[::-1]
         for y, (condition, _) in zip(ys, CONDITIONS):
@@ -67,11 +71,11 @@ def prompt_figure(figure: str, rows: list[dict]) -> None:
         style(ax)
     axes[-1].set_xlabel("Share of messages (%)", fontsize=13)
     handles = [plt.Rectangle((0, 0), 1, 1, color=CHANGE_COLORS[c]) for c in CHANGES]
-    fig.legend(handles, CHANGES, title="Rule in next memory", loc="lower center", ncol=3, fontsize=11, frameon=False, bbox_to_anchor=(0.5, -0.06))
+    fig.legend(handles, CHANGES, title="Rule in next memory", loc="lower center", ncol=3, fontsize=11, frameon=False, bbox_to_anchor=(0.5, -0.1))
     fig.suptitle(TITLES[figure], fontsize=14)
     fig.tight_layout()
     vs.headings(fig)
-    fig.savefig(OUT_DIR / f"memory_prompts_{figure}.png", dpi=200, bbox_inches="tight")
+    fig.savefig(OUT_DIR / f"memory_prompts_{FILE_NAMES[figure]}.png", dpi=200, bbox_inches="tight")
 
 
 def paired_figure() -> None:

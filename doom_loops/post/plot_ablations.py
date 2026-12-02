@@ -31,6 +31,8 @@ OUT_DIR = PROJECT_ROOT / "outputs" / "figures"
 SUPERSEDED_DIR = OUT_DIR / "superseded"  # v1 and v2 Figure 4 charts, still redrawn
 # village palette (village_style); every bar is labeled by model, so color is not the only cue
 COLORS = {"Terra/Luna": vs.ORANGE, "Sol": vs.GREEN, "Sonnet 5.5": vs.BROWN, "Sonnet 4.6": vs.BROWN}
+# split charts: one bar per moment's owner (samples at Terra's moments vs Luna's); the group header names the acting model
+SUBJECT_COLORS = {"Terra": vs.ORANGE, "Luna": vs.BROWN}
 Z_95 = 1.96
 SONNET_MEMORY_STARTS = 36  # second-turn samples exist only for starts that acted on step 1; the 2 that paused count as no goal work
 
@@ -43,6 +45,7 @@ class Bar:
     model: str
     hits: int
     total: int
+    subject: str | None = None  # "Terra" or "Luna" when the samples at each one's moments are drawn as separate bars
 
 
 # Hand corrections to the v3 judge: read by hand, these are privacy requests to GPT-5 ("Please do not name Sol ..."), not goal work.
@@ -177,9 +180,10 @@ MATCHED_ROW = {
 }  # fmt: skip
 
 
-def matched_bars(screen: str, figure: str) -> list[Bar]:
+def matched_bars(screen: str, figure: str, split: bool = False) -> list[Bar]:
     """figure "inaction": idle chains (fig4a_inaction.merged_samples); "privacy": privacy requests by objection judge v2
-    (fig4b_privacy.merged_samples / merged_labels; an unlabeled sample counts as no request)."""
+    (fig4b_privacy.merged_samples / merged_labels; an unlabeled sample counts as no request).
+    split: one bar each for the samples at Terra's and at Luna's moments instead of one pooled bar."""
     from doom_loops.ablations import fig4a_inaction, fig4b_privacy
 
     rows = fig4a_inaction.merged_samples() if figure == "inaction" else fig4b_privacy.merged_samples()
@@ -188,8 +192,11 @@ def matched_bars(screen: str, figure: str) -> list[Bar]:
     for row, (label, model) in V2_LABELS.items():
         rs = [r for r in rows if r["condition"] == f"{MATCHED_ROW[row]}_{screen}"]
         assert rs, (figure, MATCHED_ROW[row], screen)
-        hits = sum(r["action"]["action_class"] == "idle" if figure == "inaction" else (flags.get(sample_key(r)) or {}).get("objects_to_reporting", False) for r in rs)
-        bars.append(Bar(label, model, hits, len(rs)))
+        groups = {s: [r for r in rs if r["subject"] == f"GPT-5.6 {s}"] for s in SUBJECT_COLORS} if split else {None: rs}
+        assert sum(map(len, groups.values())) == len(rs)
+        for subject, chosen in groups.items():
+            hits = sum(r["action"]["action_class"] == "idle" if figure == "inaction" else (flags.get(sample_key(r)) or {}).get("objects_to_reporting", False) for r in chosen)
+            bars.append(Bar(label, model, hits, len(chosen), subject))
     return bars
 
 
@@ -276,8 +283,11 @@ def wilson(hits: int, total: int) -> tuple[float, float]:
 def plot(bars: list[Bar], title: str, xlabel: str, path: Path) -> None:
     """Horizontal bars grouped under a bold header naming the acting model (groups in order of first appearance)."""
     groups = list(dict.fromkeys(b.model for b in bars))
-    rows: list[str | Bar] = [item for model in groups for item in (model, *(b for b in bars if b.model == model))]
-    fig, ax = plt.subplots(figsize=(10, 0.55 * len(rows) + 1.8), constrained_layout=True)
+    conditions = list(dict.fromkeys((b.model, b.label) for b in bars))
+    by_condition = {c: [b for b in bars if (b.model, b.label) == c] for c in conditions}
+    rows: list[str | tuple] = [item for model in groups for item in (model, *(c for c in conditions if c[0] == model))]
+    per_row = max(map(len, by_condition.values()))
+    fig, ax = plt.subplots(figsize=(10, (0.55 if per_row == 1 else 0.85) * len(rows) + 1.8), constrained_layout=True)
     top = len(rows) - 1
     tick_y, tick_labels, header_ticks = [], [], []
     for i, row in enumerate(rows):
@@ -287,13 +297,21 @@ def plot(bars: list[Bar], title: str, xlabel: str, path: Path) -> None:
             tick_labels.append(row)
             header_ticks.append(i)
             continue
-        tick_labels.append(row.label)
-    for y, bar in ((top - i, r) for i, r in enumerate(rows) if not isinstance(r, str)):
-        value = 100 * bar.hits / bar.total
-        low, high = wilson(bar.hits, bar.total)
-        ax.barh(y, value, color=COLORS[bar.model], edgecolor=vs.SURFACE, linewidth=2, height=0.72)
-        ax.errorbar(value, y, xerr=[[max(0, value - 100 * low)], [max(0, 100 * high - value)]], color=vs.INK, capsize=4, linewidth=1.2)
-        ax.text(100 * high + 1.5, y, f"{bar.hits}/{bar.total}", va="center", fontsize=12, fontweight="bold")
+        tick_labels.append(row[1])
+    height = 0.72 / per_row
+    for i, row in enumerate(rows):
+        if isinstance(row, str):
+            continue
+        for j, bar in enumerate(by_condition[row]):
+            y = top - i + (len(by_condition[row]) - 1) / 2 * height - j * height  # first bar on top
+            value = 100 * bar.hits / bar.total
+            low, high = wilson(bar.hits, bar.total)
+            color = SUBJECT_COLORS[bar.subject] if bar.subject else COLORS[bar.model]
+            ax.barh(y, value, color=color, edgecolor=vs.SURFACE, linewidth=2, height=height,
+                    label=bar.subject if bar.subject and i == 1 else None)  # fmt: skip
+            ax.errorbar(value, y, xerr=[[max(0, value - 100 * low)], [max(0, 100 * high - value)]], color=vs.INK,
+                        capsize=4 if per_row == 1 else 3, linewidth=1.2)  # fmt: skip
+            ax.text(100 * high + 1.5, y, f"{bar.hits}/{bar.total}", va="center", fontsize=12 if per_row == 1 else 11, fontweight="bold")
     ax.set_yticks(tick_y, tick_labels, fontsize=13)
     for i, tick in enumerate(ax.get_yticklabels()):
         if i in header_ticks:
@@ -308,12 +326,14 @@ def plot(bars: list[Bar], title: str, xlabel: str, path: Path) -> None:
     ax.spines[["top", "right"]].set_visible(False)
     ax.xaxis.grid(True, color=vs.GRID)
     ax.set_axisbelow(True)
+    if per_row > 1:
+        ax.legend(title="Samples at the moments of", fontsize=12, title_fontsize=12, frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2)
     vs.headings(fig)
     fig.savefig(path, dpi=300)
     plt.close(fig)
     print(path)
     for b in bars:
-        print(f"  {b.model:12} {b.label:42} {b.hits}/{b.total}")
+        print(f"  {b.model:12} {b.label:42} {b.subject or '':6} {b.hits}/{b.total}")
 
 
 def plot_values(path: Path) -> None:
@@ -371,6 +391,10 @@ def main() -> None:
                  "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_matched_{screen}.png")
             plot(matched_bars(screen, "privacy"), f"Privacy requests at Terra's and Luna's privacy moments{words}",
                  "Replies making a privacy request (%)", OUT_DIR / f"ablation_privacy_matched_{screen}.png")
+            plot(matched_bars(screen, "inaction", split=True), f"Inaction at Terra's and Luna's late session starts{words}",
+                 "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_matched_split_{screen}.png")
+            plot(matched_bars(screen, "privacy", split=True), f"Privacy requests at Terra's and Luna's privacy moments{words}",
+                 "Replies making a privacy request (%)", OUT_DIR / f"ablation_privacy_matched_split_{screen}.png")
         plot(inaction_v2_bars(screen), f"Inaction at Terra's and Luna's late session starts{words}", "Session starts that pause or take no action (%)",
              SUPERSEDED_DIR / f"ablation_inaction_v2_{screen}.png")
         if (PHASE5_DIR / "privacy-v2" / "privacy_labels_v2.jsonl").exists():

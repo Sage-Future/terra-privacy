@@ -108,18 +108,24 @@ the HUMAN/AGENT messages a waiting-specific stance judge calls critical. It read
 Replays each figure message's next memory save with fresh samples on the agent's own model. The village prompts are
 used as logged; `no_new_rules` adds an instruction to the end-of-session note request not to write new standing rules;
 `expire_rules` adds an instruction to the compaction prompt to let old rules expire (only saves that reach a
-compaction). The regenerated before/after pairs go through the figures' own memory judges. `judge-logged` judges the
+compaction); `reconsider` adds an instruction to both, saying that when others' feedback contradicts a rule or commitment the agent
+should consider whether they are right and revise, narrow or drop the rule if so; `warn` adds to both a short warning
+that agents have locked behaviors into memory indefinitely, with advice to keep descriptive records rather than
+prescriptions; `cc_summary` replaces the note request with Claude Code's own compaction prompt (rebuilt from the local
+Claude Code bundle by `claude_code_prompt`, stored only in the data folder) and appends its summary as the note. The regenerated before/after pairs go through the figures' own memory judges. `judge-logged` judges the
 village's logged pairs through the same pipeline as a positive control. `report` writes shares per figure, category
-and prompt, the net shift (strengthened minus weakened) against the village replay with a bootstrap interval over
+and prompt, the net shift (strengthened minus weakened) and the shift in the weakened share against the village replay with a bootstrap interval over
 saves, on all messages and on the subset whose replayed pair equals the published pair. The module docstring explains
 how saves are matched to their logged calls. Needs `OPENAI_API_KEY` as well. Writes to `../data/un-agentic/memory-prompts/`.
 Generation runs at concurrency 8: more makes Terra's compactions queue server-side.
 
 ```
 uv run -m doom_loops.feedback.memory_prompts build
+uv run -m doom_loops.feedback.claude_code_prompt   # once: Claude Code's compaction prompt -> ../data/un-agentic/memory-prompts/
 uv run -m doom_loops.feedback.memory_prompts run --dry-run
 uv run -m doom_loops.feedback.memory_prompts run --limit 1
 uv run -m doom_loops.feedback.memory_prompts run
+uv run -m doom_loops.feedback.memory_prompts_setting_handread   # hand-reading files for the reconsider setting
 uv run -m doom_loops.feedback.memory_prompts judge-logged --figures fig3b
 uv run -m doom_loops.feedback.memory_prompts report
 uv run -m doom_loops.feedback.memory_prompts_handread
