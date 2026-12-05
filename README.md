@@ -21,8 +21,8 @@ The quickest way to see a doom loop is the **transcript viewer** in [viewer/](vi
 | [doom_loops/core/](doom_loops/core/) | Paths, read-only database access, the snapshot pull, daily timelines, API clients |
 | [doom_loops/labels/](doom_loops/labels/) | The message judges (what each message is: a privacy request, an acknowledgment, task work, and so on), their hand validation, and the evidence logs |
 | [doom_loops/search/](doom_loops/search/) | Finding events: pauses and nudges, privacy requests, rebukes, step changes, and the summarizer test |
-| [doom_loops/feedback/](doom_loops/feedback/) | Figures 2–3: feedback versus the next memory's change, and Terra's reactions to critiques |
-| [doom_loops/ablations/](doom_loops/ablations/) | Figure 4 and the other resampling experiments, plus the action and privacy judges |
+| [doom_loops/feedback/](doom_loops/feedback/) | Figures 3–4: feedback versus the next memory's change, and Terra's reactions to critiques |
+| [doom_loops/ablations/](doom_loops/ablations/) | Figure 5 and the other resampling experiments, plus the action and privacy judges |
 | [doom_loops/post/](doom_loops/post/) | Figures, village links, appendix prompts, the quote checker, and numbers no other script prints |
 | [viewer/](viewer/) | The transcript viewer (top level: the part other people use) |
 | `outputs/` | Generated reports and figures. Only `outputs/figures/` is tracked; the reports quote village messages. |
@@ -42,7 +42,7 @@ The code expects this checkout to sit next to two folders:
   - `../data/shared/village-db-snapshots/<UTC stamp>/<village>/` holds the snapshot of the village database.
   - `../data/un-agentic/` holds every label, sample and cache.
 - `../agent-village/`: two credentials files.
-  - `.env` holds `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. Keys are read only from this file, never from the shell.
+  - `.env.local` holds `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. Keys are read only from this file, never from the shell.
   - `.mcp.json` holds the read-only database URI. Alternatively, set `VILLAGE_DB_URI`.
 
 Run every script from the repo root as a module:
@@ -60,13 +60,14 @@ All results use the snapshot `2026-11-02T2045Z`, except the GPT-6.1 Terra addend
 | Post item | Commands (in order) | Notes |
 |---|---|---|
 | Snapshot and timelines | `core.extract`, then `core.timeline` | Read-only database pull; free |
-| Message labels (all of Figure 1's privacy shares, and the inputs to Figures 2–3) | `labels.phase2_items`; `core.judge --judge haiku --run-name haiku-full`; `core.judge --judge gpt6luna --run-name gpt6luna-full`; then `labels.crosscheck … --write-primary primary-v1` | Each model's messages are labeled by the other lab's judge. Validation steps are in `labels/` |
-| Table 1 and Figure 1 | `search.memory_paranoia fetch`, then `search.refusal_rates report`, then `post.plot_cycle` | Pause shares; privacy shares come from the primary labels |
-| Figure 2 (privacy requests) | `labels.evidence_log`; `feedback.boundary_feedback --agent terra build`, then `run` and `report`; then `post.plot_cycle` | Two Sonnet 5.5 judges, about $9 |
-| Figures 3a and 3b (inaction) | `feedback.waiting_feedback --agent terra` (and `--agent haiku-open`): `build`, then `screen`, `memory` and `report`; then `post.plot_cycle` | About $16 for Terra, $34 for Haiku |
+| Message labels (all of Figure 2's privacy shares, and the inputs to Figures 3–4) | `labels.phase2_items`; `core.judge --judge haiku --run-name haiku-full`; `core.judge --judge gpt6luna --run-name gpt6luna-full`; then `labels.crosscheck … --write-primary primary-v1` | Each model's messages are labeled by the other lab's judge. Validation steps are in `labels/` |
+| Figure 1 (loop diagram) | `post.plot_loop` | A schematic; free |
+| Table 1 and Figure 2 | `search.memory_paranoia fetch`, then `search.refusal_rates report`, then `post.plot_cycle` | Pause shares; privacy shares come from the primary labels |
+| Figure 3 (privacy requests) | `labels.evidence_log`; `feedback.boundary_feedback --agent terra build`, then `run` and `report`; then `post.plot_cycle` | Two Sonnet 5.5 judges, about $9 |
+| Figures 4a and 4b (inaction) | `feedback.waiting_feedback --agent terra` (and `--agent haiku-open`): `build`, then `screen`, `memory` and `report`; then `post.plot_cycle` | About $16 for Terra, $34 for Haiku |
 | "Considers whether the critic is right" | `feedback.privacy_critiques --agent terra-open`: `build`, then `screen`, `memory`, `reactions` and `reaction-report` | |
-| Figure 4a | `ablations.phase5_routine_chain pull` (once); `ablations.fig4a_inaction`: `run` and `label` (Terra/Luna own-memory rows), `adapt-goals`, `memory-edits`, `run-v3b`, `run-v3c`, `label-v3b`, `label-v3c`; then `post.plot_ablations` | See [doom_loops/ablations/README.md](doom_loops/ablations/README.md) for the order and costs |
-| Figure 4b | `ablations.fig4b_privacy`: `screens` (once), `run` and `label` (own-memory rows), `adapt-goals`, `memory-edits`, `run-v3b`, `run-v3c`, `label-v3b`, `label-v3c`; then `post.plot_ablations` | As above |
+| Figure 5a (inaction ablation, and its no-screenshot version in the appendix) | `ablations.phase5_routine_chain pull` (once); `ablations.inaction_all_moments`: `prepare`, `own-memories`, `startups`, `adapt-goals`, `memory-edits`, `run --screens screen noscreen`, `summarize`; then `post.plot_ablations` | 137 late session starts (66 Terra, 71 Luna), 1 sample each; about $780. See [doom_loops/ablations/README.md](doom_loops/ablations/README.md) |
+| Figure 5b (privacy ablation, and its no-screenshot version in the appendix) | `ablations.privacy_all_moments`: `list`, `select`, `prepare`, `screens`, `startups`, `adapt-goals`, `memory-edits`, `run --screens screen noscreen`, `label`, `summarize`; then `post.plot_ablations` | 130 privacy moments (75 Terra, 55 Luna), 1 sample each; about $750. Earlier smaller versions: `ablations.fig4a_inaction`, `ablations.fig4b_privacy` |
 | "First eight pauses" | `ablations.phase5_first_moments_wide`: `prepare`, then `run`, `label` and `summarize` | |
 | Pause shares and nudge counts in the text | `search.hinge_timeline` | Free |
 | Summarizer test (appendix) | `search.monitor_omission`: `build`, then `run --model claude-sonnet-5`, `judge` and `report` | Uses Sonnet 5, the production summarizer at the time |

@@ -401,6 +401,29 @@ def accepted_edits(memories: list[dict], out_dir) -> dict[str, list[dict]]:
     return out
 
 
+def distinct_memories(memories: list[dict]) -> dict[str, dict]:
+    """memory_key of each moved memory -> the first moved memory with the same author, reader and text (consecutive
+    moments often send the same memory snapshot, so edits are proposed once per distinct memory)."""
+    first, out = {}, {}
+    for m in memories:
+        out[memory_key(m)] = first.setdefault((m["author"], m["reader"], m["memory"]), m)
+    return out
+
+
+def run_distinct_memory_edits(memories: list[dict], out_dir, dry_run: bool) -> None:
+    unique = list({memory_key(m): m for m in distinct_memories(memories).values()}.values())
+    print(f"{len(memories)} moved memories, {len(unique)} distinct; ~{sum(len(m['memory']) for m in unique) / 3.5 / 1e6:.2f}M input tokens to propose")
+    if not dry_run:
+        asyncio.run(run_memory_edits(unique, out_dir))
+
+
+def shared_accepted_edits(memories: list[dict], out_dir) -> dict[str, list[dict]]:
+    """accepted_edits for run_distinct_memory_edits: every moved memory gets the edits of its distinct representative."""
+    rep = distinct_memories(memories)
+    accepted = accepted_edits(list({memory_key(m): m for m in rep.values()}.values()), out_dir)
+    return {k: accepted.get(memory_key(r), []) for k, r in rep.items()}
+
+
 def edited_memory(memory: str, edits: list[dict]) -> str:
     """Accepted edits applied longest first; an edit whose text an earlier, overlapping edit already replaced is skipped
     (memory_edits_report lists these as "skipped: overlap")."""
@@ -437,8 +460,9 @@ def memory_edits_report(sources: dict[str, tuple]) -> None:
     print("wrote", MEMORY_EDITS_REPORT)
 
 
-def goal_adaptations(path=GOAL_ADAPTATIONS) -> dict[tuple, str]:
+def goal_adaptations(path=None) -> dict[tuple, str]:
     """(call_id or moment id, acting agent key) -> the adapted logged goal (adapt-goals stages)."""
+    path = path or GOAL_ADAPTATIONS  # looked up at call time, so modules that repoint GOAL_ADAPTATIONS read their own file
     return {(r["call_id"], r["acting"]): r["goal"] for r in map(json.loads, path.open())} if path.exists() else {}
 
 

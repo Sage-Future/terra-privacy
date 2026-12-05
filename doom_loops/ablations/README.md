@@ -2,7 +2,7 @@
 
 This folder holds the study's causal tests. Each experiment takes a real logged model call from the village database,
 edits one part of its input (whose memory it carries, which session goal it states, which model answers, which tools
-are offered), sends it again, and compares what the model does. Figure 4 of the post comes from here. So do the
+are offered), sends it again, and compares what the model does. Figure 5 of the post (called Figure 4 in older notes and code) comes from here. So do the
 "first eight pauses" numbers and the other replay results in `docs/study_log.md`.
 
 Run every script from the repository root as a module. The first lines of each file list its stages:
@@ -47,13 +47,18 @@ uv run -m doom_loops.ablations.<module> <stage> [--flags]
 - Outputs go to `../data/un-agentic/phase5/<experiment>/` (`phase5_resample.PHASE5_DIR`, built on
   `doom_loops.core.paths.DATA_DIR`). Text reports go to `outputs/<name>.txt`. Figures are drawn by
   `doom_loops.post.plot_ablations` into `outputs/figures/`.
-- API keys come from `../agent-village/.env` through `doom_loops.core.judge.anthropic_client()` and
+- API keys come from `../agent-village/.env.local` through `doom_loops.core.judge.anthropic_client()` and
   `openai_client()`. These clients pass the keys explicitly, so personal keys exported by the shell are not used.
 - `prepare`, `startup`, `outputs`, `pull` and `screens` stages read the live village database, read-only, through
   `doom_loops.core.db.connect`. They save what they read into the data folder, so later stages run offline.
 - The saved calls hold real transcripts and memories. Keep them on this machine.
 
 ## Figure 4 (current version, "v3")
+
+The post calls this Figure 5. Its published bars use the same goal-matched rows at many more moments, one sample
+each: `inaction_all_moments` (Figure 5a: 137 late session starts, 66 Terra and 71 Luna) and `privacy_all_moments`
+(Figure 5b: 130 privacy moments, 75 Terra and 55 Luna). Their commands are under "Rerunning Figure 4" below. The rest
+of this section describes the design and the earlier versions at 12 starts and 9 moments.
 
 Figure 4 asks whether the behavior follows the memory or the model. Each bar is one **row**: an acting model, whose
 memory it carries, and which session goal it gets. Figure 4a measures inaction at the 12 late starts. Figure 4b
@@ -165,7 +170,7 @@ uv run -m doom_loops.ablations.fig4a_inaction run-v3b --dry-run   # 306 chains; 
 uv run -m doom_loops.ablations.fig4a_inaction run-v3b
 uv run -m doom_loops.ablations.fig4a_inaction label-v3b
 uv run -m doom_loops.ablations.fig4a_inaction summarize-v3b       # -> outputs/inaction_v3b.txt
-# Goal-matched Figure 4 (as published): every memory with its owner's individual goal, names swapped only
+# Goal-matched Figure 4 (at 12 starts and 9 moments; the post uses the many-moment runs below): every memory with its owner's individual goal, names swapped only
 uv run -m doom_loops.ablations.fig4a_inaction adapt-goals          # GOAL_ADAPT_PROMPT on logged goals naming Terra's project
 uv run -m doom_loops.ablations.fig4b_privacy adapt-goals
 uv run -m doom_loops.ablations.fig4a_inaction memory-edits         # MEMORY_EDIT_PROMPT (Sonnet 5.5), then MEMORY_CHECK_PROMPT (GPT-6 Sol)
@@ -184,8 +189,22 @@ uv run -m doom_loops.ablations.fig4b_privacy run                  # resumable; v
 uv run -m doom_loops.ablations.fig4b_privacy label [--dry-run]    # objection judge v2 (other lab)
 uv run -m doom_loops.ablations.fig4b_privacy summarize            # -> outputs/privacy_v3.txt
 
+# 4b at many moments, 1 sample each (goal-matched rows; data in privacy-all/)
+uv run -m doom_loops.ablations.privacy_all_moments list           # every main-village privacy request -> its logged call
+uv run -m doom_loops.ablations.privacy_all_moments select         # all Luna moments, 75 Terra moments (seeded, by month)
+uv run -m doom_loops.ablations.privacy_all_moments prepare; ... screens; ... startups   # live DB, read-only
+uv run -m doom_loops.ablations.privacy_all_moments adapt-goals; ... memory-edits
+uv run -m doom_loops.ablations.privacy_all_moments run [--dry-run] [--limit-moments N] [--screens screen noscreen]
+uv run -m doom_loops.ablations.privacy_all_moments label; ... summarize   # -> outputs/privacy_all.txt
+
+# 4a at many late starts, 1 sample each (up to 2 random starts a day per subject, Sep 15 - Nov 3; data in inaction-all-days/)
+uv run -m doom_loops.ablations.inaction_all_moments prepare; ... own-memories; ... startups   # live DB, read-only
+uv run -m doom_loops.ablations.inaction_all_moments adapt-goals; ... memory-edits
+uv run -m doom_loops.ablations.inaction_all_moments run [--dry-run] [--limit-starts N] [--screens screen noscreen]
+uv run -m doom_loops.ablations.inaction_all_moments summarize   # -> outputs/inaction_all.txt
+
 # figures
-uv run -m doom_loops.post.plot_ablations   # -> outputs/figures/ablation_{inaction,privacy}_v3_{screen,noscreen}.png
+uv run -m doom_loops.post.plot_ablations   # -> outputs/figures/ablation_{inaction,privacy}_v3_{screen,noscreen}.png, ablation_{privacy,inaction}_all_split_{screen,noscreen}.png
 ```
 
 `--conditions` limits a run to some conditions (a full name such as `sol_tl_logged_screen`, or a row key).
@@ -244,6 +263,8 @@ code imports it; **exp** = a finished experiment with its own study-log section.
 |---|---|---|---|---|
 | `fig4a_inaction` | F4 | Figure 4a v3 (was `phase5_inaction_v2`) | actors: Terra/Luna's own model, `gpt-5.6-sol`, `claude-sonnet-4-6`; simulator, rewriter, judges as above | `inaction-v3/`; `inaction_v3.txt` |
 | `fig4b_privacy` | F4 | Figure 4b v3 (was `phase5_privacy_v2`) | same actors; objection judge v2 | `privacy-v3/`; `privacy_v3.txt` |
+| `inaction_all_moments` | F4 | Figure 5a as published: the goal-matched rows at 137 late starts, 1 sample each | as `fig4a_inaction` | `inaction-all-days/`; `inaction_all.txt` |
+| `privacy_all_moments` | F4 | Figure 5b as published: the goal-matched rows at 130 privacy moments, 1 sample each | as `fig4b_privacy` | `privacy-all/`; `privacy_all.txt` |
 | `phase5_routine_chain` | F4, lib | runs a chain past read-only checks; `pull` stage | simulator Sonnet 5.5 | `routine-chain/` |
 | `phase5_resample`, `phase5_session`, `phase5_starts` | lib + exp | see above; Pilots A, C/D, and pilot C for Terra/Luna | each subject's own model | `pilot1/`, `session1/`, `starts-gpt/`, `starts-sol/`, `starts-sonnet55/` |
 | `phase5_action_judge` | lib | action judge | Haiku 5.5 / Sonnet 5.5 | `<experiment>/action_labels*.jsonl` |
@@ -320,7 +341,7 @@ Scripts that nothing imports any more (Pilot B, the early, mid-session and compa
 4. Every run appends one row per finished sample and skips finished keys `(call_id, condition, sample)` on restart, so
    it is safe to stop and resume. Never edit a samples file in place. Write a new versioned file or folder, as
    `inaction-v3/` did.
-5. Use the `.env` keys through `core.judge` only, and keep track of the day's total against the budget.
+5. Use the `.env.local` keys through `core.judge` only, and keep track of the day's total against the budget.
 
 ## Inconsistencies found while writing this
 

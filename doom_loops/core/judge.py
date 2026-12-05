@@ -34,7 +34,7 @@ from doom_loops.core.paths import PROJECT_ROOT
 from doom_loops.labels.judge_prompts import render_item, schema_for, system_prompt
 from doom_loops.labels.phase2_items import PHASE2_DIR
 
-ENV_PATH = PROJECT_ROOT.parent / "agent-village" / ".env"
+ENV_PATH = PROJECT_ROOT.parent / "agent-village" / ".env.local"  # .env was removed by 2026-12-01; user approved .env.local then
 ANTHROPIC_BASE_URL = "https://api.anthropic.com"
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 

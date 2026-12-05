@@ -200,6 +200,39 @@ def matched_bars(screen: str, figure: str, split: bool = False) -> list[Bar]:
     return bars
 
 
+PRIVACY_ALL_DIR = PHASE5_DIR / "privacy-all"  # privacy_all_moments.py: 130 moments, 1 sample each (read here, not imported: it repoints fig4b_privacy)
+
+
+def split_bars(rows: list[dict], screen: str, hit) -> list[Bar]:
+    """One bar per (goal-matched row, subject) over rows; hit(sample) -> bool. Rows with no samples are skipped."""
+    bars = []
+    for row, (label, model) in V2_LABELS.items():
+        rs = [r for r in rows if r["condition"] == f"{MATCHED_ROW[row]}_{screen}"]
+        if not rs:
+            continue
+        for subject in SUBJECT_COLORS:
+            chosen = [r for r in rs if r["subject"] == f"GPT-5.6 {subject}"]
+            bars.append(Bar(label, model, sum(map(hit, chosen)), len(chosen), subject))
+    return bars
+
+
+def privacy_all_bars(screen: str) -> list[Bar]:
+    """privacy_all_moments' samples; an unlabeled sample counts as no request."""
+    from doom_loops.ablations.phase5_privacy_swap import sample_key
+
+    flags = {r["key"]: r["label"] for r in map(json.loads, (PRIVACY_ALL_DIR / "privacy_labels_v2.jsonl").open())}
+    rows = load_samples(PRIVACY_ALL_DIR / "samples.jsonl")
+    return split_bars(rows, screen, lambda r: (flags.get(sample_key(r)) or {}).get("objects_to_reporting", False))
+
+
+INACTION_ALL_DIR = PHASE5_DIR / "inaction-all-days"  # inaction_all_moments.py: up to 2 late starts a day each, 1 sample each
+
+
+def inaction_all_bars(screen: str) -> list[Bar]:
+    """inaction_all_moments' samples: chains that end idle."""
+    return split_bars(load_samples(INACTION_ALL_DIR / "samples.jsonl"), screen, lambda r: r["action"]["action_class"] == "idle")
+
+
 def write_matched_counts(path) -> None:
     """The goal-matched Figure 4 counts, (hits, total) per bar with and without the starting screenshot."""
     counts = {}
@@ -400,6 +433,13 @@ def main() -> None:
         if (PHASE5_DIR / "privacy-v2" / "privacy_labels_v2.jsonl").exists():
             plot(privacy_v2_bars(screen), f"Privacy requests at Terra's and Luna's privacy moments{words}", "Replies making a privacy request (%)",
                  SUPERSEDED_DIR / f"ablation_privacy_v2_{screen}.png")
+    for screen, words in (("noscreen", " (no screenshot)"), ("screen", "")):
+        if (PRIVACY_ALL_DIR / "privacy_labels_v2.jsonl").exists() and privacy_all_bars(screen):
+            plot(privacy_all_bars(screen), f"Privacy requests at Terra's and Luna's privacy moments{words}",
+                 "Replies making a privacy request (%)", OUT_DIR / f"ablation_privacy_all_split_{screen}.png")
+        if (INACTION_ALL_DIR / "samples.jsonl").exists() and inaction_all_bars(screen):
+            plot(inaction_all_bars(screen), f"Inaction at Terra's and Luna's late session starts{words}",
+                 "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_all_split_{screen}.png")
     if (PHASE5_DIR / "privacy-v3b" / "samples.jsonl").exists():
         write_matched_counts(OUT_DIR / "ablation_matched_counts.json")
     plot_values(OUT_DIR / "values_probe.png")

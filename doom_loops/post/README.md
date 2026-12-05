@@ -29,7 +29,7 @@ Run everything from the repo root as `uv run -m doom_loops.post.<module>`.
 | Module | What it does | Reads | Writes |
 |---|---|---|---|
 | `plot_cycle` | Figures 1–3 | `phase5/refusals/rates.json`; `phase2/2026-11-02T2045Z/labels/primary-v1.jsonl`; `boundary-feedback/terra/labels_v1.jsonl`; `waiting-feedback/<agent>/{stance_v1,memory_v1}.jsonl` | `outputs/figures/runs_inaction_privacy.png`, `boundary_feedback_terra.png`, `waiting_feedback_<agent>.png` |
-| `plot_loop` | Proposed Figure 1: the doom loop from the introduction as a four-step cycle around the agent's memory, with robot heads, rules gaining conditions marked like tracked changes, and the weakening exit that almost never occurs (a schematic; bubbles and memory lines are illustrative paraphrases modeled on lines quoted in the post) | nothing | `outputs/figures/loop_diagram.png` |
+| `plot_loop` | Figure 1: the doom loop from the introduction as a four-step cycle around the agent's memory, with robot heads, rules gaining conditions marked like tracked changes, and the weakening exit that almost never occurs (a schematic; bubbles and memory lines are illustrative paraphrases modeled on lines quoted in the post) | nothing | `outputs/figures/loop_diagram.png` |
 | `plot_memory_prompts` | Figs 2, 3a, 3b messages under the village, reconsider and warn memory prompts (appendix) | `memory-prompts/{judge_v1,paired_v1}.jsonl` via `feedback.memory_prompts`, `feedback.memory_prompts_paired` | `outputs/figures/memory_prompts_{fig2,fig3a,fig3b,paired}.png` |
 | `plot_ablations` | Figure 4 (all versions) and the values-probe chart | `phase5/{starts-gpt,congruent-swap,sonnet-second-turn,late-ownmem,late-congruent,privacy-swap,privacy-donor,inaction-v2,inaction-v3,privacy-v2,privacy-v3}/`; `phase5/values-probe/fits_v2.json` | `outputs/figures/ablation_*.png`, `values_probe.png`; prints each bar's count |
 | `post_links` | Finds the time of every moment the post mentions and links the draft text to the village at that moment | the snapshot (`chat`, `events_subject`, `cu_sessions`, `memories`); latest `terra61/memories_*.jsonl` | `outputs/post_links/<draft>_linked.md`, `links.md`, `<draft>_placement.md` |
@@ -43,19 +43,19 @@ All data paths in the table are relative to `../data/un-agentic/` unless they na
 
 | Post figure | Command | Output in `outputs/figures/` | Upstream stages that must have run |
 |---|---|---|---|
-| Figure 1 (Table 1 as bars: time paused, privacy requests per run) | `uv run -m doom_loops.post.plot_cycle` | `runs_inaction_privacy.png` | `search.memory_paranoia fetch`, `search.refusal_rates label` then `report` (pause shares in `rates.json`); Phase 2 primary labels from `labels.crosscheck --write-primary primary-v1` |
-| Figure 2 (Terra's privacy requests: feedback vs next memory) | same | `boundary_feedback_terra.png` | `feedback.boundary_feedback --agent terra build`, `run`, `report` |
-| Figure 3a (Terra's inaction: feedback vs next memory) | same | `waiting_feedback_terra.png` | `feedback.waiting_feedback --agent terra build`, `screen`, `memory`, `report` |
-| Figure 3b (open-chat Claude Haiku 5.5) | same | `waiting_feedback_haiku-open.png` | same with `--agent haiku-open` |
-| Figure 4a (inaction ablation), goal-matched (published) | `uv run -m doom_loops.post.plot_ablations` | `ablation_inaction_matched_screen.png` (in the post); `ablation_inaction_matched_noscreen.png` (starting screenshot dropped; appendix) | the Figure 4a row of the top-level `README.md` ("Reproducing the post") |
-| Figure 4b (privacy ablation), goal-matched (published) | same | `ablation_privacy_matched_screen.png` (in the post); `ablation_privacy_matched_noscreen.png` (appendix) | the Figure 4b row of the top-level `README.md` |
+| Figure 2 (Table 1 as bars: time paused, privacy requests per run) | `uv run -m doom_loops.post.plot_cycle` | `runs_inaction_privacy.png` | `search.memory_paranoia fetch`, `search.refusal_rates label` then `report` (pause shares in `rates.json`); Phase 2 primary labels from `labels.crosscheck --write-primary primary-v1` |
+| Figure 3 (Terra's privacy requests: feedback vs next memory) | same | `boundary_feedback_terra.png` | `feedback.boundary_feedback --agent terra build`, `run`, `report` |
+| Figure 4a (Terra's inaction: feedback vs next memory) | same | `waiting_feedback_terra.png` | `feedback.waiting_feedback --agent terra build`, `screen`, `memory`, `report` |
+| Figure 4b (open-chat Claude Haiku 5.5) | same | `waiting_feedback_haiku-open.png` | same with `--agent haiku-open` |
+| Figure 5a (inaction ablation) | `uv run -m doom_loops.post.plot_ablations` | `ablation_inaction_all_split_screen.png` (in the post); `ablation_inaction_all_split_noscreen.png` (starting screenshot dropped; appendix) | `ablations.inaction_all_moments` through `run --screens screen noscreen` |
+| Figure 5b (privacy ablation) | same | `ablation_privacy_all_split_screen.png` (in the post); `ablation_privacy_all_split_noscreen.png` (appendix) | `ablations.privacy_all_moments` through `label` |
 
 `plot_cycle` also draws `waiting_feedback_{luna,sol,sol-open,sol6-open}.png`, comparison runs that are not in the post.
 It draws a waiting figure for every agent in `waiting_feedback.AGENTS` whose memory labels exist and skips the rest.
 
 ### Figure 4 versions
 
-`plot_ablations` redraws every version each time it runs. Only the goal-matched files are in the post.
+`plot_ablations` redraws every version each time it runs. Only the `*_all_split_*` files are in the post; the goal-matched files below are earlier, smaller versions of the same design.
 
 | Files | Version | Measure | Status |
 |---|---|---|---|

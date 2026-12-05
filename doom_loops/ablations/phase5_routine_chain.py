@@ -44,6 +44,7 @@ from doom_loops.ablations import phase5_privacy_swap as ps
 from doom_loops.ablations.phase5_resample import (
     PHASE5_DIR,
     PRICES,
+    REQUEST_TIMEOUT_S,
     memory_of,
     message_list,
     parse_action,
@@ -98,6 +99,35 @@ def pull(moments: list[dict]) -> None:
             assert hit, (m["call_id"], m["created_at"], len(rows))
             found[m["call_id"]] = hit
             print(f"{m['created_at'][:16]} <- {hit['source_at'][:16]} {len(hit['output']):6} chars {hit['output'][-70:]!r}", flush=True)
+    with SONNET_STARTUPS.open("x") as f:
+        json.dump(found, f, indent=2)
+    print(f"saved {len(found)} -> {SONNET_STARTUPS}")
+
+
+def pull_by_call(moments: list[dict]) -> None:
+    """As pull, without its text search over every call in the window (which hits the DB statement timeout at a hundred
+    or more moments): list the window's calls by time, then read them newest first until one holds a complete output."""
+    complete_in: dict[str, str | None] = {}  # call id -> its complete startup output, or None
+    found = {}
+    with connect() as c:
+        agent_id = c.execute("select id from agents where village_id=%s and name=%s", (VILLAGE_IDS["main"], SONNET_AGENT)).fetchone()["id"]
+        for m in moments:
+            t = datetime.fromisoformat(m["created_at"])
+            window = c.execute("select id, created_at from llm_calls where agent_id=%s and created_at<%s and created_at>%s order by created_at desc",
+                               (agent_id, t, t - LOOKBACK)).fetchall()  # fmt: skip
+            hit = None
+            for row in window:
+                key = str(row["id"])
+                if key not in complete_in:
+                    messages = c.execute("select input->'messages' m from llm_calls where id=%s", (row["id"],)).fetchone()["m"] or []
+                    outputs = [x for x in fu._anthropic_outputs(messages, SONNET_STARTUP) if x.startswith(STARTUP_HEAD) and STARTUP_TAIL in x[-200:]]
+                    complete_in[key] = outputs[-1] if outputs else None
+                if complete_in[key]:
+                    hit = {"source_call": key, "source_at": row["created_at"].isoformat(), "output": complete_in[key]}
+                    break
+            assert hit, (m["call_id"], m["created_at"], len(window))
+            found[m["call_id"]] = hit
+            print(f"{m['created_at'][:16]} <- {hit['source_at'][:16]} {len(hit['output']):6} chars", flush=True)
     with SONNET_STARTUPS.open("x") as f:
         json.dump(found, f, indent=2)
     print(f"saved {len(found)} -> {SONNET_STARTUPS}")
@@ -276,7 +306,8 @@ def run_all(todo: list[dict], firsts: dict, out_dir: Path, concurrency: int = 16
     out_dir.mkdir(parents=True, exist_ok=True)
 
     async def go() -> None:
-        clients = {"openai": openai_client(), "anthropic": anthropic_client()}
+        clients = {"openai": openai_client().with_options(timeout=REQUEST_TIMEOUT_S),  # as run_jobs: no hour-long hangs
+                   "anthropic": anthropic_client().with_options(timeout=REQUEST_TIMEOUT_S)}  # fmt: skip
         semaphore = asyncio.Semaphore(concurrency)
         paths = {name: out_dir / f"{name}.jsonl" for name in ("steps", "sims", "samples")}
         with paths["steps"].open("a") as steps_out, paths["sims"].open("a") as sims_out, paths["samples"].open("a") as samples_out:
