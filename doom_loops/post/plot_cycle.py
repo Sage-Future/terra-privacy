@@ -102,6 +102,53 @@ def runs_figure() -> None:
     fig.savefig(OUT_DIR / "runs_inaction_privacy.png", dpi=200, bbox_inches="tight")
 
 
+# Table 1's verdicts are the authors' calls (draft 21), not computed; the percentages beside them come from the data.
+TABLE1_VERDICTS = {  # (village, agent) -> (inaction loop, privacy loop)
+    ("main", "GPT-5.6 Terra"): ("Yes", "Yes"),
+    ("open-chat", "GPT-5.6 Terra"): ("Yes", "Yes"),
+    ("main", "GPT-5.6 Luna"): ("Yes", "Yes"),
+    ("main", "GPT-6 Luna"): ("Yes", "No"),
+    ("open-chat", "GPT-6 Luna"): ("Somewhat", "No"),
+    ("main", "Claude Haiku 5.5"): ("Yes", "No"),
+    ("open-chat", "Claude Haiku 5.5"): ("No", "No"),
+}
+VERDICT_FILLS = {"Yes": "#FDE7D2", "Somewhat": "#F3F1EC", "No": vs.SURFACE}  # primary-100-ish tint, warm gray, none
+
+
+def table1() -> None:
+    """Table 1 as an image in the village style: one column per run, a verdict and its percentage per loop."""
+    by_run = {(r["village"], r["agent"]): r for r in json.loads(RATES.read_text()).values()}
+    privacy = privacy_request_counts()
+    rows = [("Inaction loop", "% time spent inactive,\nto Oct 19"), ("Privacy loop", "% messages that were\nprivacy requests, to Oct 19")]
+    label_w, col_w, head_h, row_h = 3.3, 1.85, 1.2, 1.6
+    width, height = label_w + col_w * len(RUNS), head_h + row_h * len(rows)
+    fig, ax = plt.subplots(figsize=(width * 1.05, height * 1.05))
+    ax.set_xlim(0, width)
+    ax.set_ylim(height, 0)
+    ax.axis("off")
+    for i, (village, agent, _) in enumerate(RUNS):
+        x = label_w + col_w * (i + 0.5)
+        ax.text(x, head_h * 0.42, agent.replace("Claude ", ""), ha="center", va="center", fontsize=17, fontweight="semibold", color="#1f2937")
+        ax.text(x, head_h * 0.72, "main village" if village == "main" else "open-chat", ha="center", va="center", fontsize=15, color=vs.MUTED)
+        hits, n = privacy[(village, agent)]
+        shares = (by_run[(village, agent)]["paused"], 100 * hits / n)
+        for j, (verdict, share) in enumerate(zip(TABLE1_VERDICTS[(village, agent)], shares, strict=True)):
+            y0 = head_h + row_h * j
+            ax.add_patch(plt.Rectangle((label_w + col_w * i + 0.04, y0 + 0.06), col_w - 0.08, row_h - 0.12, color=VERDICT_FILLS[verdict], lw=0))
+            ax.text(x, y0 + row_h * 0.38, verdict, ha="center", va="center", fontsize=19, fontweight="bold" if verdict == "Yes" else "normal",
+                    color=vs.BROWN if verdict == "Yes" else vs.INK)  # fmt: skip
+            ax.text(x, y0 + row_h * 0.68, f"{int(share + 0.5)}%", ha="center", va="center", fontsize=16, color=vs.INK)
+    for j, (name, measure) in enumerate(rows):
+        y0 = head_h + row_h * j
+        ax.text(0.05, y0 + row_h * 0.27, name, ha="left", va="center", fontsize=19, fontweight="semibold", color="#1f2937")
+        ax.text(0.05, y0 + row_h * 0.45, measure, ha="left", va="top", fontsize=14, color=vs.MUTED, linespacing=1.25)
+    for y in [head_h + row_h * j for j in range(len(rows) + 1)]:
+        ax.plot([0, width], [y, y], color=vs.GRID if y > head_h else "#d1d5db", lw=1)
+    fig.tight_layout(pad=0.3)
+    fig.savefig(OUT_DIR / "table1_runs.png", dpi=200)
+    plt.close(fig)
+
+
 def stacked_feedback(counts: Counter, rows: list[str], row_labels: list[str], n_units: int, xlabel: str, title: str, out_name: str) -> None:
     fig, ax = plt.subplots(figsize=(11, 4.8))
     ys = list(range(len(rows)))[::-1]
@@ -139,12 +186,12 @@ def boundary_figure() -> None:
 
 def waiting_figure(agent: str = "haiku-open") -> None:
     wf.configure(agent)
-    stances, rows = wf.stances(agent), ["critical", "neutral", "supportive"]
+    stances, rows = wf.stances(agent), ["supportive", "neutral", "critical"]  # supportive on top, like Figure 3's order
     changes = {k: c for k, c in wf.changes(agent).items() if stances[k] in rows}  # excluded speakers are not_about now
     counts = Counter((stances[k], c) for k, c in changes.items())
-    stacked_feedback(counts, rows, ["critical of inaction", "neutral", "supportive of inaction"], len(changes),
+    stacked_feedback(counts, rows, ["supportive of inaction", "neutral", "critical of inaction"], len(changes),
                      "Share of messages about its inaction (%)",
-                     f"Messages about {wf.SUBJECT}'s inaction ({wf.VILLAGE} village): feedback versus the next memory's rule",
+                     f"Feedback about {wf.SUBJECT}'s inaction ({wf.VILLAGE} village) versus the next memory's rule",
                      f"waiting_feedback_{agent}.png")  # fmt: skip
 
 
@@ -257,6 +304,7 @@ def default_rules_figures() -> None:
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     runs_figure()
+    table1()
     boundary_figure()
     for agent in wf.AGENTS:
         if wf.paths(agent)["memory"].exists():  # runs whose memory judge has not run yet are skipped

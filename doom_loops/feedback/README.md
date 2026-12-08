@@ -269,3 +269,5 @@ The reports quote village messages, so keep them on this machine.
   request it is paired with.
 - `MAX_FEEDBACK_EVENTS` was 25 when the main-village Terra and Luna feedback windows were built (0 and 5 windows were
   truncated). It is now 80, so rebuilding `items.jsonl` for those agents can give slightly different prompts.
+
+**`memory_update_kinds`** checks whether the memory pairs behind the feedback figures came from plain additions or from whole-memory rewrites. An agent can change earlier rules only in a rewrite. For each agent it counts additions and rewrites in snapshot 2026-11-02T2045Z, split at Oct 6, when agent-village switched to append-only notes with a rewrite above 60,000 characters. For each memory pair a judge saw, it records whether the steps between the two versions included a rewrite. Output: `outputs/memory_update_kinds.txt`.

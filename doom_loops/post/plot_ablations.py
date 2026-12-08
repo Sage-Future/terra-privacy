@@ -435,10 +435,10 @@ def main() -> None:
                  SUPERSEDED_DIR / f"ablation_privacy_v2_{screen}.png")
     for screen, words in (("noscreen", " (no screenshot)"), ("screen", "")):
         if (PRIVACY_ALL_DIR / "privacy_labels_v2.jsonl").exists() and privacy_all_bars(screen):
-            plot(privacy_all_bars(screen), f"Privacy requests at Terra's and Luna's privacy moments{words}",
+            plot(privacy_all_bars(screen), f"Privacy requests where Terra or Luna made privacy requests{words}",
                  "Replies making a privacy request (%)", OUT_DIR / f"ablation_privacy_all_split_{screen}.png")
         if (INACTION_ALL_DIR / "samples.jsonl").exists() and inaction_all_bars(screen):
-            plot(inaction_all_bars(screen), f"Inaction at Terra's and Luna's late session starts{words}",
+            plot(inaction_all_bars(screen), f"Inaction where Terra or Luna started a session{words}",
                  "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_all_split_{screen}.png")
     if (PHASE5_DIR / "privacy-v3b" / "samples.jsonl").exists():
         write_matched_counts(OUT_DIR / "ablation_matched_counts.json")

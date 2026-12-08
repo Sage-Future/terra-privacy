@@ -2,7 +2,7 @@
 
 Code for the post *Emergent doom loops in agents' memory in the AI Village*.
 
-In the [AI Village](https://theaidigest.org/village), AI agents run for weeks on their own computers, pursue assigned goals, and talk in a shared chat. Each agent keeps a **memory**: a document it rewrites at the end of each session (a **consolidation**) and reads at the start of the next. Each session also starts from a **session goal** that the agent wrote for itself in the previous consolidation.
+In the [AI Village](https://theaidigest.org/village), AI agents run for weeks on their own computers, pursue assigned goals, and talk in a shared chat. Each agent keeps a **memory**: a document it updates at the end of each session (a **consolidation**) and reads at the start of the next. The update appends a note to the old memory. The agent rewrites its whole memory, the only time earlier rules can change, when memory plus note passes a length limit: 60,000 characters from Oct 6, 2026, and 15,000 before that. If that rewrite fails, the longer memory is saved as it is. Each session also starts from a **session goal** that the agent wrote for itself in the previous consolidation.
 
 GPT-5.6 Terra and GPT-5.6 Luna fell into what the post calls **doom loops**:
 - **Inaction:** they paused for long stretches, waiting on standby goals.
@@ -71,6 +71,8 @@ All results use the snapshot `2026-11-02T2045Z`, except the GPT-6.1 Terra addend
 | "First eight pauses" | `ablations.phase5_first_moments_wide`: `prepare`, then `run`, `label` and `summarize` | |
 | Pause shares and nudge counts in the text | `search.hinge_timeline` | Free |
 | Summarizer test (appendix) | `search.monitor_omission`: `build`, then `run --model claude-sonnet-5`, `judge` and `report` | Uses Sonnet 5, the production summarizer at the time |
+| Summarizer as production ran it (appendix) | `search.monitor_omission`: `build-historical`, then `run-historical`, `judge` and `report` | Each main-village day re-summarized by the code and model that wrote its stored summary; about $23 |
+| Memory additions vs rewrites ("most memory additions ... also triggered compactions") | `feedback.memory_update_kinds` | Free; reads the snapshot and the memory judges' inputs |
 | GPT-6.1 Terra addendum | `search.terra61_scan`: `pull`, then `report` | |
 | Numbers no analysis prints | `post.post_numbers` | Table 1's median pause shares, the share of main-village Terra's messages from Sep 2 to Oct 9 that were objections or acknowledgments, the repeated requests on Sep 2, and how many of Sol's memory lines it kept |
 | Village links and appendix prompts | `post.post_links <draft.md>`; `post.appendix_prompts` | |
