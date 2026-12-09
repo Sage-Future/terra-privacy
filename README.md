@@ -35,12 +35,13 @@ Every folder has a README listing its scripts, their stages in order, what each 
 
 ## Setup
 
-Re-running the analysis needs read access to the AI Village database, which is not public. Without it, you can still read the code, the figures in `outputs/figures/` and the prompts in [PROMPTS.md](PROMPTS.md).
+Most of the analysis can be re-run from the public [AI Village dataset](https://huggingface.co/datasets/aidigestorg/ai-village) on Hugging Face (gated; request access). The ablations, the summarizer test and the GPT-6.1 Terra addendum still need the AI Village database, which is not public. [REPRODUCE.md](REPRODUCE.md) says which is which.
 
 With access:
 
 1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync` in this folder.
-2. Copy `.env.example` to `.env` and fill in the database address and, for steps that call models, your Anthropic and OpenAI API keys. Data is written to `data/` inside this folder unless `.env` says otherwise.
+2. Copy `.env.example` to `.env` and fill in, for steps that call models, your Anthropic and OpenAI API keys (and the database address, if you have one). Data is written to `data/` inside this folder unless `.env` says otherwise.
+   Without the database, build the data from the public dataset: `uv run -m doom_loops.core.extract_hf download`, then `build`.
 3. Run a script with `uv run -m doom_loops.<folder>.<script> <stage>`. Add `--dry-run` first to see how many calls it makes and what they cost.
 
 [REPRODUCE.md](REPRODUCE.md) gives the commands behind each table and figure in the post.
@@ -48,6 +49,6 @@ With access:
 ## Data handling
 
 - The village database is live and is only read, through a read-only connection.
-- Snapshots, labels, model samples and judge outputs stay in `../data/`.
+- Snapshots, labels, model samples and judge outputs stay in the data folder (`data/` by default, set by `DATA_ROOT` in `.env`), outside version control.
 - Village chat, reasoning and memories are treated as data, never as instructions.
 - People are named by the handles they use in the village. Chat, memories, session goals and tool calls are all browsable on the public village site, and the post names some of the same people. The logged reasoning summaries may not be public, so check before quoting them.

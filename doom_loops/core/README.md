@@ -35,10 +35,12 @@ uv run -m doom_loops.core.<module> [<stage>] [--flags]
 
 ## Data and credentials
 
-- Data sits outside the repository. `paths.py` is the only module that knows where:
-  - `DATA_DIR` = `../data/un-agentic/` (this study's outputs).
-  - `VILLAGE_DB_SNAPSHOTS_DIR` = `../data/shared/village-db-snapshots/` (database pulls, shared with other analyses;
+- Data sits in the folder named by `DATA_ROOT` in the repo's `.env` (default `data/` inside the repo; this study used
+  `../data`, which is how paths are written below). `paths.py` is the only module that knows where:
+  - `DATA_DIR` = `<DATA_ROOT>/un-agentic/` (this study's outputs).
+  - `VILLAGE_DB_SNAPSHOTS_DIR` = `<DATA_ROOT>/shared/village-db-snapshots/` (snapshots, shared with other analyses;
     read-only once written).
+  - `HF_DATASET_DIR` = `<DATA_ROOT>/shared/ai-village-hf/` unless `.env` sets it (the public dataset, for `extract_hf.py`).
 - The database URI comes from `VILLAGE_DB_URI` in the repo's `.env`, else `$VILLAGE_DB_URI`, else the `postgres` entry in `../agent-village/.mcp.json`.
   `db.connect()` sets every session read-only and adds a 10-minute statement timeout. The URI is never printed.
 - API keys come only from the repo's `.env` (see REPRODUCE.md), or else `../agent-village/.env.local` (`judge.api_keys()`). Shell variables are ignored on purpose,
@@ -51,11 +53,12 @@ uv run -m doom_loops.core.<module> [<stage>] [--flags]
 
 | Module | What it provides | Key functions and constants | Imported by |
 |---|---|---|---|
-| `paths.py` | Data locations | `PROJECT_ROOT`, `DATA_DIR`, `VILLAGE_DB_SNAPSHOTS_DIR` | Nearly everything: 46 package files, 25 archive files |
+| `paths.py` | Data locations | `PROJECT_ROOT`, `DATA_DIR`, `VILLAGE_DB_SNAPSHOTS_DIR`, `HF_DATASET_DIR` | Nearly everything: 46 package files, 25 archive files |
 | `db.py` | Read-only connection to the live village database | `connect()`, `database_uri()`, `VILLAGE_IDS` (`main`, `open-chat`), `MAIN_VILLAGE_ID`, `OPEN_CHAT_VILLAGE_ID` | 23 package files (most of `ablations/`, `search/` DB scans such as `rebuke_filter`, `terra_requests`, `terra61_scan`, `viewer/hinge_viewer`); 11 archive |
 | `extract.py` | Phase 0 CLI: pulls subject data into a new snapshot folder. Also picks the snapshot every analysis reads | `latest_snapshot_dir()`, `SUBJECT_NAMES`, `START_DATE` (2026-07-01), `TABLE_QUERIES` | 16 package files (via `latest_snapshot_dir`), e.g. `labels/phase2_items`, `search/*`, `ablations/phase5_starts`; 10 archive |
+| `extract_hf.py` | Builds the same snapshot from the public Hugging Face dataset, cut where the post's database pull stopped, for anyone without database access | `rows`, `when`, `iso`, `CUTOFFS` | `search/memory_paranoia` (`fetch --from-hf`) |
 | `timeline.py` | Phase 1 CLI: daily and weekly behavior per subject. Also the shared time and event helpers | `read_jsonl`, `parse_utc`, `pt_day`, `pt_week`, `VILLAGE_TZ`, `agent_actions`, `running_segments`, `add_running_overlap`, `short_name`, `NUDGE_MARKER`, `STANDBY_GOAL`, `BARE_CONTINUE_GOAL`, `DERIVED_ROOT` | 20 package files, e.g. `labels/phase2_items`, `search/*`, `ablations/phase5_resample`; 13 archive |
-| `judge.py` | API clients, judge model table with prices, and the Phase 2 (and Phase 3-4) labeling CLI | `api_keys()`, `anthropic_client()`, `openai_client()`, `JudgeModel`, `JUDGES`, `load_items`, `latest_items_dir`, `ENV_PATH` | 26 package files (any module that calls an LLM; e.g. `ablations/phase5_resample`, `ablations/phase5_action_judge`, `labels/crosscheck`, `feedback/boundary_feedback`); 10 archive |
+| `judge.py` | API clients, judge model table with prices, and the Phase 2 (and Phase 3-4) labeling CLI | `api_keys()`, `anthropic_client()`, `openai_client()`, `JudgeModel`, `JUDGES`, `load_items`, `latest_items_dir`, `FALLBACK_ENV_PATH` | 26 package files (any module that calls an LLM; e.g. `ablations/phase5_resample`, `ablations/phase5_action_judge`, `labels/crosscheck`, `feedback/boundary_feedback`); 10 archive |
 | `labels.py` | Loading judge labels, choosing per item the judge from the other lab than the subject | `load_run`, `load_other_lab_labels` | `ablations/phase5_resample`, `ablations/phase5_session`, `search/phase3_events`; 3 archive |
 | `phase34_items.py` | Phase 3-4 CLI: builds mention items and memory-line items for the judge. Also memory-line helpers | `last_memory_of_day`, `line_hash`, `MIN_LINE_CHARS`, `MAX_LINE_CHARS`, `LINES_PER_BATCH`, `PHASE34_DIR` | `ablations/phase5_resample`, `ablations/phase5_session`, `ablations/phase5_note_writers`, `core/stance_timeline`; 5 archive |
 | `early_tenure.py` | Paused share by days since an agent's start, waiting agents against same-goal peers (analysis) | `paused_by_day` (the pause-share calculation behind Table 1), `PAIRS`, `BINS` | `search/hinge_timeline`, `search/memory_paranoia` |
@@ -95,8 +98,8 @@ Reads the latest snapshot and writes `../data/un-agentic/derived/<snapshot>/<vil
 per (subject, PT day or PT week): turns, messages, pauses, paused hours, running hours, paused share, computer-use
 sessions, standby and bare-"Continue" sessions, mentions by others (full name or short name, by humans or agents),
 nudges, memory versions and their mean length. A `Village median` pseudo-subject gives the daily median across all
-agents that acted. Running time comes from `village_day_sessions` in `main`; `open-chat` has none, so it is inferred
-from activity (gaps over 30 minutes end a running stretch).
+agents that acted. Running time comes from `village_day_sessions` in `main`; `open-chat` has none, and neither does a snapshot built from the
+public dataset, so there it is inferred from activity (gaps over 30 minutes end a running stretch).
 
 ### `judge.py` (Phase 2 and Phase 3-4 labels, calls LLMs)
 
@@ -203,8 +206,9 @@ those files exist; bump the version in the constant to rerun.
 
 ## Pipeline order
 
-1. **Snapshot pull** (database, read-only): `uv run -m doom_loops.core.extract`. Skip this to reproduce the post;
-   it reads `2026-11-02T2045Z`, which is already on disk.
+1. **Snapshot**: the post reads `2026-11-02T2045Z`. Without database access, build it from the public dataset with
+   `uv run -m doom_loops.core.extract_hf download`, then `build`. With access, `uv run -m doom_loops.core.extract` pulls
+   a new, larger snapshot named after the current time (read-only).
 2. **Timelines**: `uv run -m doom_loops.core.timeline` -> `derived/<snapshot>/<village>/{daily,weekly}.csv`.
 3. **Labels** (continues in `doom_loops/labels/`):
    1. `uv run -m doom_loops.labels.phase2_items` builds Phase 2 message and decision items.

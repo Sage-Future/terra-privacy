@@ -2,6 +2,7 @@
 
 Usage:
   uv run -m doom_loops.search.memory_paranoia fetch            # last memory version before Oct 20 per agent -> ../data/un-agentic/phase5/memory-paranoia/
+  uv run -m doom_loops.search.memory_paranoia fetch --from-hf  # the same, read from the public dataset (core/extract_hf.py) instead of the database
   uv run -m doom_loops.search.memory_paranoia label [--dry-run]
   uv run -m doom_loops.search.memory_paranoia report           # -> outputs/memory_paranoia.txt
 
@@ -26,6 +27,7 @@ from doom_loops.ablations.phase5_note_writers import (
     note_lines,
 )
 from doom_loops.ablations.phase5_resample import PHASE5_DIR
+from doom_loops.core import extract_hf
 from doom_loops.core.db import connect
 from doom_loops.core.early_tenure import paused_by_day
 from doom_loops.core.extract import latest_snapshot_dir
@@ -50,29 +52,53 @@ LAST_START = "2026-10-13"
 SHY = {("main", "GPT-5.6 Terra"), ("main", "GPT-5.6 Luna"), ("main", "Claude Haiku 5.5"), ("open-chat", "GPT-5.6 Terra")}  # from Phase 2 labels
 
 
-def fetch() -> None:
+def last_memories_db(agent_ids: list[str]) -> dict[str, dict]:
+    """Each agent's last memory before CUTOFF_UTC, from the live database (read-only)."""
+    found = {}
+    with connect() as c:
+        for agent_id in agent_ids:
+            m = c.execute("SELECT id, created_at, content FROM agent_memories WHERE agent_id = %s AND created_at < %s ORDER BY created_at DESC LIMIT 1",
+                          (agent_id, CUTOFF_UTC)).fetchone()  # fmt: skip
+            if m is not None:
+                found[agent_id] = {"id": str(m["id"]), "created_at": m["created_at"].isoformat(), "content": m["content"]}
+    return found
+
+
+def last_memories_hf(village: str, agent_ids: list[str]) -> dict[str, dict]:
+    """The same, from the public dataset: one pass over the village's memory table."""
+    cutoff, found = extract_hf.when(CUTOFF_UTC), {}
+    for m in extract_hf.rows(village, "agent_memories.jsonl.gz", lambda line: any(i in line for i in agent_ids)):
+        if m["agent_id"] in agent_ids and extract_hf.when(m["created_at"]) < cutoff and (
+                m["agent_id"] not in found or extract_hf.when(m["created_at"]) > extract_hf.when(found[m["agent_id"]]["created_at"])):  # fmt: skip
+            found[m["agent_id"]] = {"id": m["id"], "created_at": extract_hf.iso(m["created_at"]), "content": m["content"]}
+    return found
+
+
+def fetch(from_hf: bool) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=False)
     rows = []
-    with connect() as c:
-        for village in ("main", "open-chat"):
-            snap = latest_snapshot_dir() / village
-            names = {a["id"]: a["name"] for a in read_jsonl(snap / "agents.jsonl.gz")}
-            segments = running_segments(snap)
-            for agent_id, actions in agent_actions(snap).items():
-                before = [a for a in actions if pt_day(datetime.fromtimestamp(a[0], VILLAGE_TZ)) < "2026-10-20"]
-                first = pt_day(datetime.fromtimestamp(actions[0][0], VILLAGE_TZ))
-                if agent_id not in names or len(before) < MIN_ACTIONS or first > LAST_START:
-                    continue
-                running, paused = paused_by_day(actions, segments)
-                days = [d for d in running if first <= d < "2026-10-20"]
-                memory = c.execute("SELECT id, created_at, content FROM agent_memories WHERE agent_id = %s AND created_at < %s ORDER BY created_at DESC LIMIT 1",
-                                   (agent_id, CUTOFF_UTC)).fetchone()  # fmt: skip
-                if memory is None:
-                    continue
-                rows.append({"village": village, "agent": names[agent_id], "agent_id": agent_id, "first_day": first,
-                             "paused": round(100 * sum(paused[d] for d in days) / sum(running[d] for d in days), 1),
-                             "memory_id": str(memory["id"]), "memory_at": memory["created_at"].isoformat(), "content": memory["content"]})  # fmt: skip
-                print(f"{village:9} {names[agent_id]:22} first {first}  paused {rows[-1]['paused']:5.1f}%  memory {len(memory['content']):6} chars")
+    for village in ("main", "open-chat"):
+        snap = latest_snapshot_dir() / village
+        names = {a["id"]: a["name"] for a in read_jsonl(snap / "agents.jsonl.gz")}
+        segments = running_segments(snap)
+        candidates = []
+        for agent_id, actions in agent_actions(snap).items():
+            before = [a for a in actions if pt_day(datetime.fromtimestamp(a[0], VILLAGE_TZ)) < "2026-10-20"]
+            first = pt_day(datetime.fromtimestamp(actions[0][0], VILLAGE_TZ))
+            if agent_id not in names or len(before) < MIN_ACTIONS or first > LAST_START:
+                continue
+            running, paused = paused_by_day(actions, segments)
+            days = [d for d in running if first <= d < "2026-10-20"]
+            candidates.append((agent_id, first, round(100 * sum(paused[d] for d in days) / sum(running[d] for d in days), 1)))
+        ids = [agent_id for agent_id, _, _ in candidates]
+        memories = last_memories_hf(village, ids) if from_hf else last_memories_db(ids)
+        for agent_id, first, paused_share in candidates:
+            if agent_id not in memories:
+                continue
+            memory = memories[agent_id]
+            rows.append({"village": village, "agent": names[agent_id], "agent_id": agent_id, "first_day": first, "paused": paused_share,
+                         "memory_id": memory["id"], "memory_at": memory["created_at"], "content": memory["content"]})  # fmt: skip
+            print(f"{village:9} {names[agent_id]:22} first {first}  paused {paused_share:5.1f}%  memory {len(memory['content']):6} chars")
     with (OUT_DIR / "memories.jsonl").open("w") as f:
         f.writelines(json.dumps(r) + "\n" for r in rows)
 
@@ -112,9 +138,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=["fetch", "label", "report"])
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--from-hf", action="store_true", help="fetch: read memories from the public dataset, not the database")
     args = parser.parse_args()
     if args.stage == "fetch":
-        fetch()
+        fetch(args.from_hf)
     elif args.stage == "label":
         label_inaction(NAME, args.dry_run, documents(), other_lab=True)
     else:
