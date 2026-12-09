@@ -8,7 +8,7 @@ Usage:
   uv run -m doom_loops.search.default_rules sample                      # validation sample -> validation_sample.jsonl
   uv run -m doom_loops.search.default_rules report                      # daily counts -> daily_counts_v3.json, outputs/default_rules.txt
 
-Runs: main-village GPT-5.6 Terra, Luna and Sol, open-chat GPT-5.6 Terra (snapshot 2026-11-02T2045Z).
+Runs: main-village GPT-5.6 Terra, Luna and Sol, open-chat GPT-5.6 Terra (snapshot POST_SNAPSHOT, 2026-11-02T2045Z).
 Units: every line (12+ characters) of each run's last memory version of each PT day, deduplicated by normalized text
 within a run, sent with the nearest heading above it.
 Labels (Claude Sonnet 5.5, the other lab for these GPT-5.6 memories; JUDGE_PROMPT below):
@@ -31,10 +31,15 @@ from datetime import UTC, datetime
 
 from doom_loops.ablations.phase5_resample import PRICES
 from doom_loops.core.judge import anthropic_client
-from doom_loops.core.paths import DATA_DIR, PROJECT_ROOT, VILLAGE_DB_SNAPSHOTS_DIR
+from doom_loops.core.paths import (
+    DATA_DIR,
+    POST_SNAPSHOT,
+    PROJECT_ROOT,
+    VILLAGE_DB_SNAPSHOTS_DIR,
+)
 from doom_loops.post.post_numbers import pt_date, records
 
-SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / "2026-11-02T2045Z"
+SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / POST_SNAPSHOT
 OUT_DIR = DATA_DIR / "default-rules"
 LINES, DAYS = OUT_DIR / "lines.jsonl", OUT_DIR / "days.jsonl"
 VERSION = "v3"  # v1 over-labeled records and one-item rules (waiting precision 19/72); v2 fixed that but missed privacy rules prompted by one exchange (privacy recall 5/10)

@@ -16,10 +16,10 @@ from pathlib import Path
 import attrs
 
 from doom_loops.core.memory_retention import units_of
-from doom_loops.core.paths import DATA_DIR, VILLAGE_DB_SNAPSHOTS_DIR
+from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, VILLAGE_DB_SNAPSHOTS_DIR
 from doom_loops.core.timeline import NUDGE_MARKER, parse_utc, pt_day, read_jsonl
 
-SNAPSHOT = "2026-11-02T2045Z"
+SNAPSHOT = POST_SNAPSHOT
 OUT_DIR = DATA_DIR / "evidence-audit" / "logs"
 SUBJECTS = [("main", "GPT-5.6 Terra"), ("main", "GPT-5.6 Luna"), ("main", "GPT-5.6 Sol"), ("open-chat", "GPT-5.6 Terra"),
             ("open-chat", "Claude Haiku 5.5"), ("open-chat", "GPT-5.6 Sol"), ("open-chat", "GPT-6 Sol")]

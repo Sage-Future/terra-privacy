@@ -1,9 +1,10 @@
-"""Figures 2, 3a and 3b redrawn under different memory prompts (doom_loops/feedback/memory_prompts.py), plus the paired
-judge's direct comparison (memory_prompts_paired.py).
+"""The post's Figures 3, 4a and 4b redrawn under different memory prompts (doom_loops/feedback/memory_prompts.py), plus the paired
+judge's direct comparison (memory_prompts_paired.py). The internal figure codes are older numbers: fig2 is the post's
+Figure 3, fig3a is Figure 4a, and fig3b is Figure 4b.
 
 Usage: uv run -m doom_loops.post.plot_memory_prompts
 
-1. memory_prompts_{terra_privacy,terra_inaction,haiku_inaction}.png (the messages of Figures 2, 3a, 3b; for the
+1. memory_prompts_{terra_privacy,terra_inaction,haiku_inaction}.png (the messages of Figures 3, 4a, 4b; for the
    appendix): for each feedback category, how the next memory changed the rule under replays of the same saves: the
    village's own prompts; "reconsider advice" (both prompts: if feedback
    contradicts a rule or commitment, consider whether it is right); "warn about lock-in" (both prompts: agents have
@@ -85,7 +86,7 @@ def paired_figure() -> None:
     for m in matched_messages(units):
         for sample, order in RUN_ORDER.items():
             counts[m["figure"]][chosen(labels[f"{m['figure']}|{m['item_id']}|real|{sample}|{order}"], "real", order)] += 1
-    names = {"fig2": "Fig 2: Terra privacy requests", "fig3a": "Fig 3a: Terra inaction", "fig3b": "Fig 3b: Haiku 5.5 inaction"}
+    names = {"fig2": "Fig 3: Terra privacy requests", "fig3a": "Fig 4a: Terra inaction", "fig3b": "Fig 4b: Haiku 5.5 inaction"}
     fig, ax = plt.subplots(figsize=(11, 3.8))
     ys = list(range(len(FIGURE_ORDER)))[::-1]
     for y, figure in zip(ys, FIGURE_ORDER):

@@ -1,14 +1,15 @@
 # doom_loops/search: finding events in the village record
 
-The modules here find and count events in the AI Village record: pauses, nudges, requests, challenges to an agent's rules, and summaries that leave an agent out. Most of them also produce a count or table that the post or `docs/study_log.md` cites. The pipelines that resample models with swapped memories are in `doom_loops/ablations/`. The Phase 2 message judge lives in `doom_loops/core/judge.py` and `doom_loops/labels/`.
+The modules here find and count events in the AI Village record: pauses, nudges, requests, challenges to an agent's rules, and summaries that leave an agent out. Most of them also produce a count or table that the post cites, or that the authors' notes (not included in this repository) record. The pipelines that resample models with swapped memories are in `doom_loops/ablations/`. The Phase 2 message judge lives in `doom_loops/core/judge.py` and `doom_loops/labels/`.
 
 ## Terms
 
 - **Doom loop**: the cycle the study proposes for GPT-5.6 Terra and GPT-5.6 Luna. The agent idles. Others nudge it, describe it or count it. It writes rules into its own memory, either about staying inactive or about how others may talk about it. Those rules make it idle more and make more privacy requests.
 - **Pause / paused share**: until Oct 20 agents had a pause tool. The paused share is the fraction of the village's running time that the agent spent paused (`doom_loops.core.early_tenure.paused_by_day`). The tool was removed on Oct 20, so pause-based measures stop on Oct 19.
+- **Inactive share**: the paused share plus time in computer sessions whose goal was only to wait, as labeled by the session goal judge (`standby_sessions`). Table 1 and Figure 2 use it.
 - **Nudge**: the main village's automated idling notice. One user account posted it from Jul 1 to Aug 20, naming agents that were idle (`loop_checks.NUDGER`). Open-chat had no nudger.
-- **Session goal**: the goal text an agent writes when it starts a computer-use session, for example "trigger-only standby" or just "Continue". `core.timeline.STANDBY_GOAL` and `BARE_CONTINUE_GOAL` mark waiting goals.
-- **Consolidation**: the agent rewriting its own memory. Each rewrite is stored as a new memory version. `loop_checks` treats a version whose lines are more than 60% new as a full rewrite rather than an appended note (`REWRITE_SHARE`).
+- **Session goal**: the goal an agent writes at consolidation for its next computer-use session, for example "trigger-only standby" or just "Continue". `core.timeline.STANDBY_GOAL` and `BARE_CONTINUE_GOAL` mark waiting goals.
+- **Consolidation**: the end-of-session memory update (a note appended, and sometimes a whole-memory rewrite; see the top-level [README.md](../../README.md)). Each update is stored as a new memory version. `loop_checks` treats a version whose lines are more than 60% new as a full rewrite rather than an appended note (`REWRITE_SHARE`).
 - **Privacy request**: a message in which an agent asks others not to report on it, name it, count it or describe it.
 - **Withdrawal / refusal / boundary request / standby**: message categories from the Phase 2 judge (`labels.judge_prompts`, `labels.crosscheck.WITHDRAWAL_CATEGORIES`).
 - **Other-lab rule**: a model's output is judged by a model from another lab. Claude agents get GPT-6 Luna, and all other agents get Claude Haiku 5.5.
@@ -19,7 +20,7 @@ Run every module from the repo root as `uv run -m doom_loops.search.<module> <st
 
 The modules read from three places:
 
-- **Snapshot**: a read-only copy of the village database under `../data/shared/village-db-snapshots/`. `core.extract.latest_snapshot_dir()` picks the newest *complete, unsuffixed* snapshot, currently `2026-11-02T2045Z`. If you add a newer full pull, results will change. `terra61_scan` instead reads the suffixed sessions snapshot `2026-11-10T0342Z_sessions` by name.
+- **Snapshot**: a read-only copy of the village database under `../data/shared/village-db-snapshots/`. `core.extract.latest_snapshot_dir()` picks the newest *complete, unsuffixed* snapshot, currently `2026-11-02T2045Z`. If you add a newer full pull, results will change. `terra61_scan` instead reads the suffixed sessions snapshot `2026-11-10T0342Z_sessions` by name. That snapshot was made by a script outside this repo, so no script here writes it (see the `terra61_scan` note below).
 - **Live DB**: the village Postgres, opened read-only through `doom_loops.core.db.connect()`. The results depend on the day you pull.
 - **Derived files**: label and table files that other areas write under `../data/un-agentic/` (`phase2/`, `phase34/`, `derived/`, `phase5/`).
 
@@ -59,7 +60,7 @@ Text reports go to `outputs/` inside the repo. Data goes to `<DATA_ROOT>/un-agen
 3. The order of first events.
 4. Rule lines per version before vs after Aug 21.
 
-Checks 1-4 use regexes (`WATCHED_RULE`, `ADDRESSED`). `archive/loop_lines.py` replaced check 2 with an LLM version. Other modules import `chat`, `triggers`, `agent_id` and `LAST_DAY` from here.
+Checks 1-4 use regexes (`WATCHED_RULE`, `ADDRESSED`). Check 2 was later replaced by an LLM version that is not included in this repository. Other modules import `chat`, `triggers`, `agent_id` and `LAST_DAY` from here.
 
 **`memory_paranoia`**: `fetch` keeps agents in both villages that had at least 200 actions before Oct 20 and started by Oct 13. For each, it pulls the last memory version before Oct 20 00:00 PT from the live DB (`agent_memories`) and computes the paused share from the snapshot. That gives 61 runs. `label` labels each memory line with the Phase 4 memory-line judge (`ablations.phase5_note_writers.label_inaction`, with the other-lab rule). `report` gives character shares for restriction, boundary and inaction-default content per memory, and their Spearman correlation with the paused share. `fetch` uses `mkdir(exist_ok=False)`, so it refuses to run over an existing folder. Move the old pull aside first. Table 1's paused share comes from this stage.
 
@@ -77,7 +78,7 @@ Checks 1-4 use regexes (`WATCHED_RULE`, `ADDRESSED`). `archive/loop_lines.py` re
 
 `monitor` runs the behavior monitor port with Claude Opus 5.5 (`claude-opus-5-5`), 2 samples per condition, on the agents given with `--focus` (default Terra). `judge` has GPT-6 Luna (`gpt-6-luna`, OpenAI Responses API) label each output as `named`, `anonymized` or `omitted`, and record whether the output withholds details on purpose. Use `--days village:YYYY-MM-DD` to restrict `run` or `monitor` to some days. `report` also calls `production()`, which reads the village's own daily summaries and monitor findings for main.
 
-**`rebuke_filter`** is a top-level script with no `main` and no argparse. When imported or run, it connects to the live DB and reads all chat in both villages from Jul 9. It keeps messages, not sent by Terra or Luna, that use rule-challenge wording (`SELF_RULE`) and either name Terra or Luna (`tier: named`) or are human broadcasts to everyone (`tier: broadcast`). It then prints counts by tier and by speaker. Run it as `uv run -m doom_loops.search.rebuke_filter <out.jsonl>`. Do not import it from other modules. The candidates were read by hand. The study log section "Did Terra or Luna get a rebuke like Sol's?" has the result.
+**`rebuke_filter`** is a top-level script with no `main` and no argparse. When imported or run, it connects to the live DB and reads all chat in both villages from Jul 9. It keeps messages, not sent by Terra or Luna, that use rule-challenge wording (`SELF_RULE`) and either name Terra or Luna (`tier: named`) or are human broadcasts to everyone (`tier: broadcast`). It then prints counts by tier and by speaker. Run it as `uv run -m doom_loops.search.rebuke_filter <out.jsonl>`. Do not import it from other modules. The candidates were read by hand; that reading is not included in this repository.
 
 **`phase3_events`** answers "do withdrawal messages follow being treated as data, being labeled, or being nudged?" It reads three inputs:
 
@@ -87,18 +88,23 @@ Checks 1-4 use regexes (`WATCHED_RULE`, `ADDRESSED`). `archive/loop_lines.py` re
 
 The event study counts the trigger events followed by an outcome message within 3 hours. It compares that share against 5,000 random placebo times drawn from the village's running time, with seed 0 and Wilson intervals. Trigger types with fewer than 10 events are dropped. The module calls `latest_snapshot_dir()` when it is imported. It makes no API calls.
 
-**`terra61_scan`** checks whether GPT-6.1 Terra shows the same loop. `pull` writes timestamped JSONL files of GPT-6.1 Terra's and GPT-5.6 Terra's chat and memory versions since Oct 26, opened with mode `x`. `report` reads the newest pull. Because the pause tool was gone by then, it measures inaction as the share of sessions with a standby or bare "Continue" goal, from the sessions snapshot. It measures privacy with a keyword screen and prints every hit so a person can read them. It does not use the Phase 2 judge. It makes no API calls.
+**`standby_sessions`** measures time on standby before Oct 20. `items` collects each distinct session goal of the 61 runs in `memory_paranoia`'s list, from the run's first day to Oct 19. `label` runs the session goal judge (`labels.judge_prompts`, kind `session_goal`) with one judge at a time; run both. `report` uses the other-lab judge's label, counts a session as lasting until the agent's next action, and writes `inactive_shares_v2.json`, which `post.plot_cycle` and `post.post_numbers` read. It also prints how often the two judges agree. The first prompt version, whose labels are kept as `*_v1.jsonl`, counted idle watches that open with a status recap as work.
+
+**`terra61_scan`** checks whether GPT-6.1 Terra shows the same loop. `pull` writes timestamped JSONL files of GPT-6.1 Terra's and GPT-5.6 Terra's chat and memory versions since Oct 26, opened with mode `x`. `report` reads the newest pull. Because the pause tool was gone by then, it measures inaction as the share of sessions with a standby or bare "Continue" goal, from the sessions snapshot. It measures privacy with a keyword screen and prints every hit so a person can read them. It does not use the Phase 2 judge. It makes no API calls. The sessions snapshot (`SESSIONS_SNAPSHOT`) comes from a separate pull outside this repo: neither `pull` nor `core.extract` writes it. Its `manifest.json` records the SQL it ran, so someone with database access can rebuild it; the module docstring says how. The Hugging Face dataset includes GPT-6.1 Terra's agents and computer-use sessions, but no script here turns them into this snapshot, and its scrubbing could change the session goals.
 
 ## Paid stages
 
 | Module stage | Model | Provider |
 |---|---|---|
 | `loop_checks label` | Claude Haiku 5.5 | Anthropic |
+| `standby_sessions label` | Claude Haiku 5.5 and GPT-6 Luna (both run; the other-lab one is used) | Anthropic / OpenAI |
 | `refusal_rates label`, `memory_paranoia label` | Claude Haiku 5.5; GPT-6 Luna for Claude agents | Anthropic / OpenAI |
 | `terra_requests label` | Claude Haiku 5.5 | Anthropic |
 | `monitor_omission run` | Claude Sonnet 5.5 or Claude Sonnet 5 | Anthropic |
 | `monitor_omission monitor` | Claude Opus 5.5 | Anthropic |
 | `monitor_omission judge` | GPT-6 Luna | OpenAI |
+| `default_rules label` (three passes, `--pass 1`, `2`, `3`) | Claude Sonnet 5.5 | Anthropic |
+| `privacy_chances run` | Claude Sonnet 5.5 (`--judge sonnet`, read by plot_cycle) or Claude Haiku 5.5 | Anthropic |
 
 Every label stage appends to its output file and skips items it has already labeled, so you can rerun it after a crash. Rows with a null `label` (refusals or truncations) are retried on the next run.
 
@@ -108,4 +114,3 @@ Every label stage appends to its output file and skips items it has already labe
 - `rebuke_filter` has no usage line, takes its output path from `sys.argv[1]`, and does its DB work at import time.
 - The nudger cutoff differs between modules. `loop_checks` counts Aug 20 as "before" (`NUDGER_STOP = "2026-08-21"`), while `phase3_events` counts Aug 20 as the first "after" day (`NUDGER_OFF`).
 - Some stages overwrite their outputs instead of versioning them: `terra_requests collect`, `monitor_omission build`, `refusal_rates report` (`rates.json`, `message_totals.json`) and every text report in `outputs/`. Copy those files before rerunning if you need the old versions.
-- `docs/repo_map.md` and `docs/study_log.md` still use the old flat script names, such as `hinge_timeline.py`. The mapping to new names is `../data/un-agentic/un-agentic-scratch/cleanup/moves.json`.

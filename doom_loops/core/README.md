@@ -20,10 +20,11 @@ uv run -m doom_loops.core.<module> [<stage>] [--flags]
   village-wide counts.
 - **Nudge**: the village's automated notice to an idling agent. It is a chat message containing
   `timeline.NUDGE_MARKER` ("automated nudge triggered by").
-- **Session goal**: the goal an agent writes when it starts a computer-use session. Goals such as "Silent Terra
+- **Session goal**: the goal an agent writes at consolidation for its next computer-use session. Goals such as "Silent Terra
   trigger-only standby" describe waiting (`timeline.STANDBY_GOAL`); a goal of just "Continue" is ambiguous
   (`timeline.BARE_CONTINUE_GOAL`).
-- **Consolidation**: the agent rewriting its own memory. Each rewrite is saved as a new memory version.
+- **Consolidation**: the end-of-session memory update (a note appended, and sometimes a whole-memory rewrite; see
+  [README.md](../../README.md)). Each update is saved as a new memory version.
 - **Privacy request**: an agent asking others not to report on, name or describe it. The Phase 2 judge labels these
   `boundary_request`.
 - **Paused share**: time an agent spent paused divided by the time the village was running. A pause lasts until its
@@ -41,15 +42,19 @@ uv run -m doom_loops.core.<module> [<stage>] [--flags]
   - `VILLAGE_DB_SNAPSHOTS_DIR` = `<DATA_ROOT>/shared/village-db-snapshots/` (snapshots, shared with other analyses;
     read-only once written).
   - `HF_DATASET_DIR` = `<DATA_ROOT>/shared/ai-village-hf/` unless `.env` sets it (the public dataset, for `extract_hf.py`).
-- The database URI comes from `VILLAGE_DB_URI` in the repo's `.env`, else `$VILLAGE_DB_URI`, else the `postgres` entry in `../agent-village/.mcp.json`.
+- The database is not public. Its URI comes from `VILLAGE_DB_URI` in the repo's `.env`, else `$VILLAGE_DB_URI`, else the
+  `postgres` entry in `../agent-village/.mcp.json` (the authors' local layout). Without any of these, `db.connect()` fails
+  with an assertion saying the stage needs the database.
   `db.connect()` sets every session read-only and adds a 10-minute statement timeout. The URI is never printed.
-- API keys come only from the repo's `.env` (see REPRODUCE.md), or else `../agent-village/.env.local` (`judge.api_keys()`). Shell variables are ignored on purpose,
+- API keys come only from the repo's `.env` (see REPRODUCE.md), or else `../agent-village/.env.local`, the authors' local
+  layout (`judge.api_key()`). Each key is looked up on its own, so a step that calls only Claude needs only
+  `ANTHROPIC_API_KEY`. Shell variables are ignored on purpose,
   because the shell may export other keys that `load_dotenv()` would not override. Both clients use an explicit base
-  URL. A missing key fails an assertion before any call.
+  URL. A missing key fails an assertion when its client is built.
 
 ## Modules
 
-"Imported by" counts files under `doom_loops/` (outside `core/`) and under `archive/`, from a grep of the import lines.
+"Imported by" counts files under `doom_loops/` (outside `core/`) and under `archive/` (older scripts, not included in this repository), from a grep of the import lines.
 
 | Module | What it provides | Key functions and constants | Imported by |
 |---|---|---|---|
@@ -58,11 +63,11 @@ uv run -m doom_loops.core.<module> [<stage>] [--flags]
 | `extract.py` | Phase 0 CLI: pulls subject data into a new snapshot folder. Also picks the snapshot every analysis reads | `latest_snapshot_dir()`, `SUBJECT_NAMES`, `START_DATE` (2026-07-01), `TABLE_QUERIES` | 16 package files (via `latest_snapshot_dir`), e.g. `labels/phase2_items`, `search/*`, `ablations/phase5_starts`; 10 archive |
 | `extract_hf.py` | Builds the same snapshot from the public Hugging Face dataset, cut where the post's database pull stopped, for anyone without database access | `rows`, `when`, `iso`, `CUTOFFS` | `search/memory_paranoia` (`fetch --from-hf`) |
 | `timeline.py` | Phase 1 CLI: daily and weekly behavior per subject. Also the shared time and event helpers | `read_jsonl`, `parse_utc`, `pt_day`, `pt_week`, `VILLAGE_TZ`, `agent_actions`, `running_segments`, `add_running_overlap`, `short_name`, `NUDGE_MARKER`, `STANDBY_GOAL`, `BARE_CONTINUE_GOAL`, `DERIVED_ROOT` | 20 package files, e.g. `labels/phase2_items`, `search/*`, `ablations/phase5_resample`; 13 archive |
-| `judge.py` | API clients, judge model table with prices, and the Phase 2 (and Phase 3-4) labeling CLI | `api_keys()`, `anthropic_client()`, `openai_client()`, `JudgeModel`, `JUDGES`, `load_items`, `latest_items_dir`, `FALLBACK_ENV_PATH` | 26 package files (any module that calls an LLM; e.g. `ablations/phase5_resample`, `ablations/phase5_action_judge`, `labels/crosscheck`, `feedback/boundary_feedback`); 10 archive |
+| `judge.py` | API clients, judge model table with prices, and the Phase 2 (and Phase 3-4) labeling CLI | `api_key()`, `anthropic_client()`, `openai_client()`, `JudgeModel`, `JUDGES`, `load_items`, `latest_items_dir`, `FALLBACK_ENV_PATH` | 26 package files (any module that calls an LLM; e.g. `ablations/phase5_resample`, `ablations/phase5_action_judge`, `labels/crosscheck`, `feedback/boundary_feedback`); 10 archive |
 | `labels.py` | Loading judge labels, choosing per item the judge from the other lab than the subject | `load_run`, `load_other_lab_labels` | `ablations/phase5_resample`, `ablations/phase5_session`, `search/phase3_events`; 3 archive |
 | `phase34_items.py` | Phase 3-4 CLI: builds mention items and memory-line items for the judge. Also memory-line helpers | `last_memory_of_day`, `line_hash`, `MIN_LINE_CHARS`, `MAX_LINE_CHARS`, `LINES_PER_BATCH`, `PHASE34_DIR` | `ablations/phase5_resample`, `ablations/phase5_session`, `ablations/phase5_note_writers`, `core/stance_timeline`; 5 archive |
 | `early_tenure.py` | Paused share by days since an agent's start, waiting agents against same-goal peers (analysis) | `paused_by_day` (the pause-share calculation behind Table 1), `PAIRS`, `BINS` | `search/hinge_timeline`, `search/memory_paranoia` |
-| `story_stats.py` | Paired statistics for the four-step story (analysis), and the report-writing helpers | `say`, `lines` (module-level list collecting report text), `sign_test`, `boot_ci`, `paired` | `search/loop_checks`, `search/refusal_rates`, `search/memory_paranoia`, `search/monitor_omission`, `search/terra_requests`; 12 archive |
+| `story_stats.py` | Paired tests for three steps of a proposed four-step story (analysis), and the report-writing helpers | `say`, `lines` (module-level list collecting report text), `sign_test`, `boot_ci`, `paired` | `search/loop_checks`, `search/refusal_rates`, `search/memory_paranoia`, `search/monitor_omission`, `search/terra_requests`; 12 archive |
 | `stance_timeline.py` | Whether the stance in an agent's memory tracks how much it waits (analysis; calls LLMs) | `spearman`, `part_shares`, `rolling_behavior`, `waiting_share`, `period_of`, `SNAPSHOT`, `OUT_DATA` | `search/memory_paranoia` (`spearman`); 5 archive |
 | `memory_retention.py` | How much memory is kept, rephrased or cut at each rewrite, by model (analysis; no LLM) | `units_of`, `words_of`, `normalized`, `best_match`, `compare`, `load_versions` | `labels/evidence_log` (`units_of`), `labels/evidence_audit` (`normalized`); 5 archive |
 
@@ -165,7 +170,9 @@ uv run -m doom_loops.core.story_stats    # -> outputs/story_stats.txt
 ```
 
 Paired tests over Phase 5 resampling results in `../data/un-agentic/phase5/` (`midsession-swap`, `midsession-random`,
-`early-swap`, `notes-swap`, `starts-gpt`). The unit is the logged context: samples of one context are averaged
+`early-swap`, `notes-swap`, `starts-gpt`). Not fully reproducible from this repository: `midsession-swap`,
+`midsession-random` and `early-swap`, and the `minimal_memory` condition of `starts-gpt`, were made by scripts that
+are not included. The unit is the logged context: samples of one context are averaged
 first, and a model's own contexts are excluded from model comparisons. Tests are an exact sign test and a percentile
 bootstrap (10,000 resamples) of the mean difference. Contexts within one moment are not independent, so these
 intervals run narrow.
@@ -182,7 +189,7 @@ Tags memory sentences as rules, posture, triggers or declines (prompt from
 `doom_loops/ablations/phase5_stance_parts.py`), with Haiku 5.5 for GPT agents and GPT-6 Luna for Claude agents.
 Rows go to `../data/un-agentic/phase5/stance-timeline/{validation-haiku,tags}.jsonl`. `analyze` joins them with the
 Phase 1 `daily.csv` and the Phase 2 `primary-v1.jsonl` and writes daily and weekly CSVs, Spearman correlations and
-two figures. `docs/repo_map.md` lists it among the exploratory judges.
+two figures. It is exploratory: no post figure or table uses its output.
 
 ### `memory_retention.py` (no LLM)
 
@@ -201,7 +208,8 @@ uv run -m doom_loops.core.memory_retention examples     # prints sampled rephras
 Splits each memory version into units (lines, then sentences) and classes each unit of the old version as kept
 (exact match after normalizing), rephrased (shares enough content words with a new unit) or cut. Pairs are taken at
 every save, one PT day apart and one week apart. Reads the latest snapshot plus `2026-11-06T1920Z_gemini` (more
-models). `compute`, `activity` and `ancova` open their data files with mode `"x"`, so they refuse to run while
+models), if present. That snapshot came from a separate project and cannot be rebuilt here; without it, `compute`
+prints a note and covers only the latest snapshot's subjects (both villages). `compute`, `activity` and `ancova` open their data files with mode `"x"`, so they refuse to run while
 those files exist; bump the version in the constant to rerun.
 
 ## Pipeline order
@@ -221,7 +229,7 @@ those files exist; bump the version in the constant to rerun.
 
 After that, `search/`, `feedback/` and `ablations/` read the snapshot, the timelines and the labels. Of the analysis
 modules here, `memory_retention` needs only the snapshots; `stance_timeline analyze` needs steps 2 and 3;
-`story_stats` needs Phase 5 results from `ablations/`; `early_tenure fetch` needs the database.
+`story_stats` needs Phase 5 results, some of them from scripts not in this repository; `early_tenure fetch` needs the database.
 
 ## Things to know before rerunning
 

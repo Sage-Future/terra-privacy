@@ -1,6 +1,8 @@
 """Village links for the moments the post mentions: find each moment's time in the data and link existing draft text to it.
 
 Usage: uv run -m doom_loops.post.post_links <draft.md>
+  <draft.md> is the post's markdown. Each moment is placed by a substring of its draft line, so a moment whose line
+  reads differently in your copy is reported as "not placed" instead of linked.
   -> outputs/post_links/<draft stem>_linked.md   the draft with links added (the input file is not touched)
   -> outputs/post_links/links.md                  one row per link: anchor text, time (PT), how it was found, URL
 
@@ -17,6 +19,8 @@ substring unique to that line), the anchor text to link (None: append " (link)" 
   day      the PT day only (no time)
 Snippets are matched after normalizing quotes, markdown escapes and whitespace. A moment that is not found stops the
 script, so a link never points at the wrong time silently. No API calls.
+The GPT-6.1 Terra memory moment needs the terra61_scan.py pull, which only the database can make; without it that
+moment is skipped with a warning.
 """
 
 import argparse
@@ -29,9 +33,14 @@ from zoneinfo import ZoneInfo
 
 import attrs
 
-from doom_loops.core.paths import DATA_DIR, PROJECT_ROOT, VILLAGE_DB_SNAPSHOTS_DIR
+from doom_loops.core.paths import (
+    DATA_DIR,
+    POST_SNAPSHOT,
+    PROJECT_ROOT,
+    VILLAGE_DB_SNAPSHOTS_DIR,
+)
 
-SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / "2026-11-02T2045Z"
+SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / POST_SNAPSHOT
 TERRA61_PULL = DATA_DIR / "terra61"  # GPT-6.1 Terra's memory after the snapshot (terra61_scan.py pull)
 OUT_DIR = PROJECT_ROOT / "outputs" / "post_links"
 VILLAGE_URLS = {"main": "https://theaidigest.org/village", "open-chat": "https://theaidigest.org/village/open-chat"}
@@ -251,7 +260,11 @@ def main() -> None:
     lines = list(original)
     villages = {name: Village(name) for name in VILLAGE_URLS}
     rows, guide, unplaced, already = [], [], [], []
+    have_terra61_pull = any(TERRA61_PULL.glob("memories_*.jsonl"))
     for m in MOMENTS:
+        if m.agent == T61 and m.source == "memory" and not have_terra61_pull:
+            print(f"WARNING: skipping {m.line!r}: no terra61 pull in {TERRA61_PULL} (terra61_scan.py pull needs the database)")
+            continue
         matches = [i for i, line in enumerate(original) if norm(m.line) in norm(LINK.sub(r"\1", line))]
         if len(matches) != 1:  # the draft's wording changed: report it, so its marker in MOMENTS can be updated
             unplaced.append(f"{m.line!r} ({len(matches)} matching lines)")

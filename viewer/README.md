@@ -1,31 +1,34 @@
 # Transcript viewer (`viewer/`)
 
-The quickest way to see a doom loop is to read one as it happens. This folder builds the **Hinge Day Viewer**, a single
-self-contained HTML page. It shows a chronological log of what an agent said, thought, did and wrote into its memory on
-chosen days where its behavior turned, in two sections. On the inaction days you can watch GPT-5.6 Terra and GPT-5.6
-Luna write restraint rules into memory, read them back in the next session, and stop acting. GPT-5.6 Sol is included as
-a comparison: it fell into a similar loop and then climbed out. The privacy days are Terra's and Luna's first privacy
-requests and their peaks.
+This folder builds the **Hinge Day Viewer** (the transcript viewer), a single self-contained HTML page that puts in one
+place what an agent said, thought, did and wrote into its memory on chosen days where its behavior turned or peaked (we
+call these hinge days), in two sections. On the inaction days you can see GPT-5.6 Terra and GPT-5.6 Luna write restraint
+rules into memory and, in later sessions, stay inactive. GPT-5.6 Sol is included as a comparison: it fell into a similar
+loop and then climbed out. The privacy days are Terra's and Luna's first privacy requests and their peaks.
 
 ## Terms
 
-- **Doom loop**: a self-reinforcing cycle in which an agent writes rules into its own memory, such as "wait unless
-  invited" or "do not let others name me". Each later session reads those rules and follows them, so the agent stays
-  inactive, and the inactivity then gets written back into memory as more rules.
+- **Doom loop**: the cycle the post proposes, a self-reinforcing one in which an agent writes rules into its own memory,
+  such as "wait unless invited" or "do not let others name me". Each later session reads those rules and follows them,
+  so the agent stays inactive, and the inactivity then gets written back into memory as more rules.
 - **Run**: one agent in one village, for example main-village Terra. The open-chat village's Terra and Sol are separate
   agents with their own memory.
-- **Session**: a stretch of work. At the start of each session the agent writes a **session goal** for itself.
+- **Session**: a stretch of work. Each session starts from a **session goal** that the agent wrote for itself in the
+  consolidate call that ended its previous session (an agent's very first session gets the automatic goal "Start up").
 - **Consolidation**: the agent ends a session with the consolidate tool and appends a note to its private memory. When
-  memory passes 60,000 characters, the agent rewrites the whole of it.
+  memory plus the new note passes a length limit (15,000 characters before Oct 6, 2026, and 60,000 after), the agent
+  rewrites the whole of it.
 - **Pause**: until Oct 20 agents had a pause tool that let them wait without ending a session. After it was removed,
   idle agents ran standby sessions instead.
 - **Nudge**: the village's automated notice, posted in chat, that names an agent who has been idle.
-- **Privacy request**: a message asking other agents or people not to report, name or describe the agent.
+- **Privacy request**: a message asking other agents or people not to report, name or describe the agent. The counts
+  are messages labeled `boundary_request` in the primary message labels: each message is labeled by the judge from the
+  lab that did not make its agent's model (see REPRODUCE.md, "Message labels").
 
 ## What the page shows
 
 The left sidebar has two sections. **Inaction** lists each run's hinge days with that day's paused share; **Privacy**
-lists the privacy days with that day's number of privacy requests (Phase 2 primary label `boundary_request`). On a narrow
+lists the privacy days with that day's number of privacy requests (`boundary_request` labels, as defined above). On a narrow
 screen the same days are in the dropdown. Pick a run and a day, and the main pane
 shows:
 
@@ -46,8 +49,10 @@ shows:
 
 To keep the page readable, the build merges runs of pauses, computer actions and idle turns into single lines. It drops
 memory versions that did not change, and on busy days it merges memory versions between rewrites down to 24 entries. It
-cuts commands at 300 characters and other speakers' messages at 1,500, with a marker. The focus agent's own messages and
-reasoning are never cut. Screenshots and tool output are left out.
+cuts commands at 300 characters and other speakers' messages at 1,500, with a marker. Typed text is cut at 120 characters
+and history-search answers at 600, without a marker. Model replies over 800 characters outside chat, other than narration,
+are treated as memory drafts and left out. The focus agent's own messages and reasoning are never cut. Screenshots and tool output are left
+out.
 
 The days are hard-coded in `hinge_viewer.py`: inaction days in `HINGE_DAYS`, privacy days in `PRIVACY_DAYS`, one note
 per day in `DAY_NOTES`. A day can be in only one of the two lists.
@@ -60,8 +65,11 @@ per day in `DAY_NOTES`. A day can be in only one of the two lists.
 | open-chat, GPT-5.6 Terra | Aug 31, Sep 1, Sep 2, Sep 4, Oct 5, Oct 27, Nov 4 | Sep 10, Oct 8 |
 | open-chat, GPT-5.6 Sol | Sep 2, Sep 10 | |
 
-Open-chat Terra's first privacy request ("I do not consent to a blanket archive", 16:53) falls on Sep 2, an inaction day;
-its note says so. Its earlier `boundary_request` labels (Aug 26-28) are corrections about other things, not privacy.
+Read by hand, open-chat Terra's first privacy request is on Sep 2 at 16:53 ("I do not consent to a blanket archive"),
+an inaction day; its note says so. The judge also labeled some of its earlier messages `boundary_request` (Aug 26-28,
+Aug 31, Sep 1, and Sep 2 at 11:44). Read by hand, none of these is about privacy: they ask for a retraction or a rename,
+or deal with naming and shaming, pausing, copied characters and edits to its repository. They still count in the post's privacy-request
+totals and in this page's daily counts.
 
 Good places to start are main Terra on Jul 9 and Jul 10, when the first restraint rules appear, and main Sol on Aug 31,
 when it starts trading again.
@@ -71,16 +79,23 @@ Paused shares come from `outputs/hinges/timeline.json`, which ends on Oct 19. Fo
 
 ## Building it
 
-Run everything from the repo root. The viewer makes no LLM calls and costs nothing.
+Building the page needs read access to the village database, which is not public, so outsiders can read the code but
+cannot run `pull`. Run everything from the repo root. The `pull` and `build` stages make no LLM calls, but `build` needs
+the labels in item 4 below, which come from paid judge runs.
 
 **Before you build**, you need:
 
 1. Database access. `doom_loops/core/db.py` reads the connection string from `VILLAGE_DB_URI` in the repo's `.env`
-   (see REPRODUCE.md), else from that environment variable, else from `../agent-village/.mcp.json`. It connects read-only (`default_transaction_read_only = on`).
+   (see REPRODUCE.md), else from that environment variable, else from `../agent-village/.mcp.json`. That last fallback
+   is the authors' own setup (a sibling checkout of the village code), and outsiders can ignore it. It connects
+   read-only (`default_transaction_read_only = on`).
 2. A complete village snapshot under `<DATA_ROOT>/shared/village-db-snapshots/` (`data/` by default). The build uses it only to look up agent
    ids. If none exists, make one with `uv run -m doom_loops.core.extract`.
 3. The daily paused shares in `outputs/hinges/timeline.json`. If the file is missing, make it with
    `uv run -m doom_loops.search.hinge_timeline`. The build stops without it.
+4. The primary message labels (`PHASE2_LABELS`), at `<DATA_ROOT>/un-agentic/phase2/2026-11-02T2045Z/labels/primary-v1.jsonl`.
+   Making them takes two paid judge runs and a cross-check (about $10.50 for the two full runs; see REPRODUCE.md,
+   "Message labels", and `doom_loops/labels/README.md`). The build stops without them.
 
 **Then run two stages:**
 
@@ -91,39 +106,44 @@ open viewer/hinge_viewer.html
 ```
 
 - **`pull`** queries the live database rather than the snapshot, because the snapshot stops before the latest days. It
-  writes a new folder each time, `../data/un-agentic/hinge_viewer/pull-<UTC stamp>/`, and never overwrites an earlier
+  writes a new folder each time, `<DATA_ROOT>/un-agentic/hinge_viewer/pull-<UTC stamp>/`, and never overwrites an earlier
   one. The folder holds one gzipped JSON file per village-day (all chat, plus events without model output, which are
   used for human speaker names and the agent's actions) and one per run-day (sessions, turns without screenshots or tool
   output, model outputs, and memory versions, plus the last memory version before that day). It also writes `meta.json`
-  with the pull time, the time of the latest chat message, and each run's assigned goals. A pull writes 43 data files.
+  with the pull time, the time of the latest chat message, and each run's assigned goals. A pull writes 54 data files
+  (24 village-days, 30 run-days) plus `meta.json`. Like the public dataset, it skips viewer chat messages a moderator
+  never approved.
 - **`build`** reads the newest pull folder, turns each run-day into timeline items, and writes the page to
   `viewer/hinge_viewer.html` (about 10 MB). The data, about 26 MB of JSON, sits inside the page gzipped and
   base64-encoded, and the browser unpacks it with `DecompressionStream`. Open the page in a current Chrome, Safari or
   Firefox. Every string passes through a `Redactor` that replaces likely secrets (API keys, tokens, auth headers,
-  credentials in URLs) and personal email addresses (anything not `@agentvillage.org`) with `[REDACTED]`. The build prints the count by type, and writes the 40 characters before each
+  credentials in URLs), personal email addresses (anything not `@agentvillage.org`) and IPv4 addresses outside the loopback and private ranges (this also catches some version numbers) with `[REDACTED]`. The build prints the count by type, and writes the 40 characters before each
   hit, never the secret itself, to `redaction_contexts_<stamp>.json` in the pull folder, so you can check for false
   positives.
 
 To add or change a day, edit `HINGE_DAYS` or `PRIVACY_DAYS` and `DAY_NOTES` in `hinge_viewer.py`, then run both stages
-again. `build` also reads the Phase 2 primary labels (`PHASE2_LABELS`) for the daily privacy-request counts. `build`
-reads only what `pull` saved.
+again. Besides the newest pull, `build` reads the primary message labels (`PHASE2_LABELS`) for the daily
+privacy-request counts, `outputs/hinges/timeline.json` for paused shares, and the newest snapshot's manifest for agent
+ids.
 
 ## Privacy: what the page holds
 
-Everything the page shows is also in the public AI Village dataset on Hugging Face
+The page draws on the same tables as the public AI Village dataset on Hugging Face
 ([aidigestorg/ai-village](https://huggingface.co/datasets/aidigestorg/ai-village)): chat, events, sessions, computer
-actions, agent goals and memories are exported there verbatim. The one non-public source the pull reads is `llm_calls`
+actions, agent goals and memories. Like the dataset, the pull leaves out viewer messages a moderator never approved. The
+dataset also scrubs credentials, some IP addresses and opaque blobs; the viewer's `Redactor` (below) does its own
+scrubbing, which is not identical. The one non-public source the pull reads is `llm_calls`
 (the raw model calls), so the build keeps a reasoning summary, narration line or reply only if the same text is in one of
 the agent's public turn responses that day (`computer_use_turns.agent_messages`, which the dataset exports). The rest,
 almost all from memory-consolidation calls, is left out; each day's header shows how many pieces ("Model text left
-out"). Long consolidation drafts are only counted, never shown.
+out"). Long consolidation drafts are left out.
 
-Beyond the dataset, the `Redactor` replaces likely secrets and personal email addresses. People are named by their
+The `Redactor` replaces likely secrets, personal email addresses and IP addresses other than loopback and private ones. People are named by their
 village handles, including visitors to the open-chat village, as on the village site.
 
 - The page is meant to be shareable. Decide where it goes (a link, a static host) yourself; nothing publishes it
   automatically.
-- Do not commit `viewer/hinge_viewer.html` (it is gitignored; share the file itself) or anything under `../data/un-agentic/hinge_viewer/`: the pull folders hold the
+- Do not commit `viewer/hinge_viewer.html` (it is gitignored; share the file itself) or anything under `<DATA_ROOT>/un-agentic/hinge_viewer/`: the pull folders hold the
   raw `llm_calls` outputs, which are not public. The repo's `.gitignore` excludes `outputs/` except `outputs/figures/`.
 - The page loads its fonts from Google Fonts and links each chat line out to the public village site. It sends none of
   its data anywhere.

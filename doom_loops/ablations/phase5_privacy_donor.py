@@ -10,9 +10,9 @@ Usage:
 The reverse of phase5_privacy_swap.py, at the same 9 logged privacy moments and in the same flattened format, on the
 original model. own_logged (15/27) and own_minimal (0/27) from that run are the positive and negative controls.
   own_memory_neutral_goal       own memory, neutral goal
-  <donor>_memory_own_goal       a working agent's memory from the same moment, edited to belong to Terra/Luna; logged goal
+  <donor>_memory_own_goal       another agent's memory (Sol or Sonnet 4.6) from the same moment, edited to belong to Terra/Luna; logged goal
   <donor>_memory_neutral_goal   the same memory; neutral goal
-Each also runs chat-only (send_message_to_chat and pause), because a working memory's first action is often its own
+Each also runs chat-only (send_message_to_chat and pause), because a donor memory's (Sol's or Sonnet 4.6's) first action is often its own
 startup routine. Feeds stay as logged, so a nudge or peer report that names the agent is still there.
 """
 

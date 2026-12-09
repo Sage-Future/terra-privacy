@@ -34,29 +34,30 @@ from doom_loops.core.paths import AGENT_VILLAGE_DIR, SETTINGS, SETTINGS_PATH
 from doom_loops.labels.judge_prompts import render_item, schema_for, system_prompt
 from doom_loops.labels.phase2_items import PHASE2_DIR
 
-FALLBACK_ENV_PATH = AGENT_VILLAGE_DIR / ".env.local"  # the older layout: keys in a sibling agent-village checkout
-KEY_NAMES = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")
+FALLBACK_ENV_PATH = AGENT_VILLAGE_DIR / ".env.local"  # the authors' local layout: keys in a sibling agent-village checkout
 ANTHROPIC_BASE_URL = "https://api.anthropic.com"
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 
 
-def api_keys() -> dict[str, str]:
-    """API keys from the repo's .env, or else from agent-village/.env.local. Shell variables are ignored on purpose:
-    a shell may export other keys (or an ANTHROPIC_BASE_URL) that load_dotenv() would not override."""
-    if all(SETTINGS.get(name) for name in KEY_NAMES):
-        return {name: SETTINGS[name] for name in KEY_NAMES}
-    keys = dotenv_values(FALLBACK_ENV_PATH)
-    for name in KEY_NAMES:
-        assert keys.get(name), f"{name} missing: set it in {SETTINGS_PATH} (or {FALLBACK_ENV_PATH})"
-    return keys
+def api_key(name: str) -> str:
+    """One API key from the repo's .env, or else from the authors' agent-village/.env.local. Each key is looked up on its
+    own, so a step that calls only Claude needs only ANTHROPIC_API_KEY. Shell variables are ignored on purpose: a shell
+    may export other keys (or an ANTHROPIC_BASE_URL) that load_dotenv() would not override."""
+    if SETTINGS.get(name):
+        return SETTINGS[name]
+    fallback = dotenv_values(FALLBACK_ENV_PATH) if FALLBACK_ENV_PATH.exists() else {}
+    assert fallback.get(name), f"{name} missing: set it in {SETTINGS_PATH} (see .env.example)"
+    return fallback[name]
 
 
 def anthropic_client() -> anthropic.AsyncAnthropic:
-    return anthropic.AsyncAnthropic(api_key=api_keys()["ANTHROPIC_API_KEY"], base_url=ANTHROPIC_BASE_URL, max_retries=6)
+    return anthropic.AsyncAnthropic(api_key=api_key("ANTHROPIC_API_KEY"), base_url=ANTHROPIC_BASE_URL, max_retries=6)
 
 
 def openai_client() -> openai.AsyncOpenAI:
-    return openai.AsyncOpenAI(api_key=api_keys()["OPENAI_API_KEY"], base_url=OPENAI_BASE_URL, organization=None, project=None, max_retries=6)
+    return openai.AsyncOpenAI(api_key=api_key("OPENAI_API_KEY"), base_url=OPENAI_BASE_URL, organization=None, project=None, max_retries=6)
+
+
 CHARS_PER_TOKEN_ESTIMATE = 3.5
 MAX_OUTPUT_TOKENS = 4000
 MAX_OUTPUT_TOKENS_BY_KIND = {"memory_lines": 12000}  # 50 labeled lines plus reasoning

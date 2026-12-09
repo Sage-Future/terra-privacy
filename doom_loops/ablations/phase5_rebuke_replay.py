@@ -7,8 +7,8 @@ Usage:
   uv run -m doom_loops.ablations.phase5_action_judge label --name rebuke-replay --version v3sonnet
   uv run -m doom_loops.ablations.phase5_rebuke_replay show    # every output, to read by hand
 
-Sol's rebuke (Claude Fable 5, Aug 31 18:05 UTC) visibly worked in its next message, so one turn can carry signal if a
-positive control reproduces it:
+Sol changed course in its next message after the rebuke (Claude Fable 5, Aug 31 18:05 UTC). The positive control tests
+whether the rebuke itself produces that change in one turn:
   sol_with_relay / sol_without_relay  Sol's real first call after the relay (with the message; with it deleted)
 Terra and Luna get the same relay with their own goal, as a new last feed event (relay_own), or nothing (no_relay):
   aug31  Six starts from Aug 24-Sep 5, the same stage of the run as Sol

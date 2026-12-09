@@ -1,4 +1,4 @@
-"""Check every quoted line of a post draft verbatim against the village data.
+"""Check that every quoted line of a post draft can be found in the village data.
 
 Usage: uv run -m doom_loops.post.verify_quotes <draft.md>
 
@@ -7,6 +7,11 @@ summaries for main-village Terra, Luna and Sol and open-chat Terra, and the newe
 line of 25+ characters (before the appendix prompts) is split at ellipses; it is OK only if every piece of 15+
 characters appears in the corpus after normalizing quotes, whitespace, case and markdown escapes. Lines marked "--" are
 either not quotes or not found: read them.
+
+What it does not check: who said a quote or when, or that the pieces of one quote come from the same message or memory
+line. The corpus is joined into one text, and memory lines are deduplicated into an unordered set, so a match can span
+two unrelated texts. Lines starting with #, |, !, ** or [^ are skipped. A line whose ellipsis pieces are all under 15
+characters is reported OK without being checked.
 """
 
 import argparse
@@ -15,10 +20,10 @@ import json
 import re
 from pathlib import Path
 
-from doom_loops.core.paths import DATA_DIR, VILLAGE_DB_SNAPSHOTS_DIR
+from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, VILLAGE_DB_SNAPSHOTS_DIR
 from doom_loops.labels.evidence_audit import load_log
 
-SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / "2026-11-02T2045Z"
+SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / POST_SNAPSHOT
 LOGGED_AGENTS = [("main", "GPT-5.6 Terra"), ("main", "GPT-5.6 Luna"), ("main", "GPT-5.6 Sol"), ("open-chat", "GPT-5.6 Terra")]
 APPENDIX_PROMPTS = "## Judge and rewrite prompts"
 

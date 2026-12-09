@@ -51,7 +51,8 @@ ANCOVA_REPORT_PATH = PROJECT_ROOT / "outputs" / "memory_retention_ancova.txt"
 ANCOVA_FIGURE_PATH = PROJECT_ROOT / "outputs" / "figures" / "memory_retention_adjusted_means.png"
 BUSY_FIGURE_PATH = PROJECT_ROOT / "outputs" / "figures" / "memory_retention_busy_days.png"
 VILLAGES = ["main", "open-chat"]
-EXTRA_SNAPSHOTS = ["2026-11-06T1920Z_gemini"]  # Gemini agents and Claude 3 Opus, pulled by gemini-strange-week
+# Gemini agents and Claude 3 Opus, pulled by a separate project; it cannot be rebuilt from this repository, and is skipped if missing.
+EXTRA_SNAPSHOTS = ["2026-11-06T1920Z_gemini"]
 WEEK_DAYS = 7
 MIN_UNIT_CHARS = 12
 MIN_SHARED = 4  # content words in common
@@ -143,7 +144,13 @@ def pairs_for(task: tuple[str, str, str, list[dict]]) -> list[dict]:
 
 
 def snapshots() -> list[Path]:
-    return [latest_snapshot_dir(), *(VILLAGE_DB_SNAPSHOTS_DIR / name for name in EXTRA_SNAPSHOTS)]
+    extra = []
+    for name in EXTRA_SNAPSHOTS:
+        if (VILLAGE_DB_SNAPSHOTS_DIR / name).exists():
+            extra.append(VILLAGE_DB_SNAPSHOTS_DIR / name)
+        else:
+            print(f"Skipping {name}: not found (it came from a separate project), so only the latest snapshot's subjects (both villages) are covered")
+    return [latest_snapshot_dir(), *extra]
 
 
 def load_versions(snapshot: Path, village: str) -> tuple[dict[str, str], dict[str, list[dict]]]:

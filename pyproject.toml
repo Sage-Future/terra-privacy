@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.4.0",
     "attrs>=26.1.0",
+    "huggingface-hub>=2.6.0",
     "matplotlib>=3.11.2",
     "openai>=3.42.1",
     "pandas>=3.1.1",

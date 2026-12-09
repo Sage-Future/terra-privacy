@@ -9,6 +9,13 @@ computer-use sessions it starts with a standby goal (timeline.STANDBY_GOAL, e.g.
 from the all-agents sessions snapshot SESSIONS_SNAPSHOT. Privacy is a keyword screen of its chat messages (PRIVACY), whose
 hits are printed in full to read by hand; it is not the Phase 2 judge. GPT-5.6 Terra over the same weeks is the comparison.
 No API calls.
+
+SESSIONS_SNAPSHOT was pulled from the database by a script outside this repo; neither `pull` nor core.extract writes it.
+Its manifest.json records the three read-only queries used (agents, agent_goals, and computer_use_sessions from
+2026-07-01, both villages). Someone with database access can rebuild it by running those queries and writing
+agents.jsonl.gz and cu_sessions.jsonl.gz (one JSON row per line) into that folder. The Hugging Face dataset includes
+GPT-6.1 Terra's agents and computer-use sessions, but no script here turns them into SESSIONS_SNAPSHOT, and its
+scrubbing could change the session goals.
 """
 
 import argparse
@@ -63,6 +70,7 @@ def week(at: str) -> str:
 
 
 def report() -> None:
+    assert SESSIONS_SNAPSHOT.exists(), f"{SESSIONS_SNAPSHOT} is missing; it is made outside this repo (see the module docstring)"
     lines = [f"GPT-6.1 Terra vs GPT-5.6 Terra since {SINCE}. Weeks start Monday (UTC dates).", ""]
     ids = {}
     with gzip.open(SESSIONS_SNAPSHOT / "agents.jsonl.gz", "rt") as f:

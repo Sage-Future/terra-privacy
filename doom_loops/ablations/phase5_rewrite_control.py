@@ -1,4 +1,4 @@
-"""Phase 5, pilot C control: length-matched rewrites of each memory, with and without its rules.
+"""Phase 5, control for phase5_starts' memory-line removal: length-matched rewrites of each memory, with and without its rules.
 
 Usage:
   uv run -m doom_loops.ablations.phase5_rewrite_control rewrite --name starts-gpt     # Sonnet 5.5 rewrites each session-start memory twice

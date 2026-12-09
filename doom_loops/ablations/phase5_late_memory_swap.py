@@ -1,4 +1,4 @@
-"""Phase 5: late in the runs, do Terra and Luna start goal work when given another agent's (working) memory?
+"""Phase 5: late in the runs, do Terra and Luna start goal work when given a comparison agent's memory?
 
 Usage:
   uv run -m doom_loops.ablations.phase5_late_memory_swap run [--dry-run]

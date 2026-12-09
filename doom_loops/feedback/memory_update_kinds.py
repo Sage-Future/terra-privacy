@@ -4,9 +4,9 @@ Usage:
   uv run -m doom_loops.feedback.memory_update_kinds   # -> outputs/memory_update_kinds.txt
 
 agent-village appends each end-of-session note to the old memory; the agent can change earlier text only when the
-memory is rewritten (since Oct 6: whenever memory plus the new note passes 60,000 characters). An update is an
-addition if the new memory starts with the old one, else a rewrite. Counts are split at Oct 6 (agent-village 265658f4,
-append-only notes and the 60k trigger). Then, for each memory pair a feedback figure's memory judge saw, whether the
+memory is rewritten (before Oct 6, when memory plus the new note passes 15,000 characters; from Oct 6, 60,000). An
+update is an addition if the new memory starts with the old one, else a rewrite. Counts are split at Oct 6 (agent-village
+265658f4, rewrite limit raised to 60,000). Then, for each memory pair a feedback figure's memory judge saw, whether the
 steps between the two versions were all additions or included a rewrite, by the judge's majority label for that pair.
 Snapshot: SNAPSHOT (the one the feedback figures used).
 """
@@ -17,11 +17,16 @@ import re
 from collections import Counter, defaultdict
 from itertools import pairwise
 
-from doom_loops.core.paths import DATA_DIR, PROJECT_ROOT, VILLAGE_DB_SNAPSHOTS_DIR
+from doom_loops.core.paths import (
+    DATA_DIR,
+    POST_SNAPSHOT,
+    PROJECT_ROOT,
+    VILLAGE_DB_SNAPSHOTS_DIR,
+)
 from doom_loops.core.story_stats import lines as said
 from doom_loops.core.story_stats import say
 
-SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / "2026-11-02T2045Z"
+SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / POST_SNAPSHOT
 REPORT = PROJECT_ROOT / "outputs" / "memory_update_kinds.txt"
 APPEND_ONLY_FROM = "2026-10-06"
 # (village, agent, figure, judged memory pairs, judge name or None when the file holds only memory-judge rows)

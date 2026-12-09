@@ -1,5 +1,6 @@
-"""Figures 2, 3a and 3b under different memory prompts: regenerate each feedback message's next memory save under the
-village's prompts and under edited ones, then judge the regenerated pair with the figures' own memory judges.
+"""The post's Figures 3, 4a and 4b (keys fig2, fig3a, fig3b) under different memory prompts: regenerate each feedback
+message's next memory save under the village's prompts and under edited ones, then judge the regenerated pair with the
+figures' own memory judges.
 
 Usage:
   uv run -m doom_loops.feedback.memory_prompts build             # messages -> first save after each -> logged calls (read-only DB)
@@ -9,9 +10,9 @@ Usage:
   uv run -m doom_loops.feedback.memory_prompts judge-logged --figures fig3b   # judge the logged pairs (positive control)
   uv run -m doom_loops.feedback.memory_prompts report            # shares per figure/category/condition -> outputs/memory_prompts_v1.txt
 
-Messages: exactly those in the published figures. Fig 2 = main-village GPT-5.6 Terra's privacy requests
-(boundary_feedback --agent terra, 188); Fig 3a = messages about main Terra's inaction (waiting_feedback --agent terra,
-265); Fig 3b = the same for open-chat Claude Haiku 5.5 (--agent haiku-open, 229).
+Messages: exactly those in the published figures. fig2 (Figure 3) = main-village GPT-5.6 Terra's
+privacy requests (boundary_feedback --agent terra, 188); fig3a (Figure 4a) = messages about main Terra's inaction
+(waiting_feedback --agent terra, 265); fig3b (Figure 4b) = the same for open-chat Claude Haiku 5.5 (--agent haiku-open, 229).
 
 Unit (a "save"): the agent's first memory save after the message. memory_before is the last memory row before the
 message (as in the figures); the save is the consolidation that wrote the first row after it:
@@ -58,19 +59,19 @@ from doom_loops.ablations.phase5_resample import (
 from doom_loops.ablations.phase5_session import NO_RULES_SUFFIX, SESSION_REQUEST_START
 from doom_loops.core.db import connect
 from doom_loops.core.extract import latest_snapshot_dir
-from doom_loops.core.paths import DATA_DIR, PROJECT_ROOT
+from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, PROJECT_ROOT
 from doom_loops.core.timeline import parse_utc, read_jsonl
 from doom_loops.feedback import boundary_feedback as bf
 from doom_loops.feedback import claude_code_prompt
 from doom_loops.feedback import privacy_critiques as pc
 from doom_loops.feedback import waiting_feedback as wf
 
-SNAPSHOT = "2026-11-02T2045Z"
+SNAPSHOT = POST_SNAPSHOT
 OUT_DIR = DATA_DIR / "memory-prompts"
 MESSAGES, UNITS, CALLS, GENERATIONS = OUT_DIR / "messages.jsonl", OUT_DIR / "units.jsonl", OUT_DIR / "calls", OUT_DIR / "generations_v1.jsonl"
 JUDGED = OUT_DIR / "judge_v1.jsonl"  # the figures' own memory judges on the regenerated pairs
 FIGURES = {"fig2": ("main", "GPT-5.6 Terra"), "fig3a": ("main", "GPT-5.6 Terra"), "fig3b": ("open-chat", "Claude Haiku 5.5")}
-BOUNDARY_ITEMS = DATA_DIR / "boundary-feedback" / "terra" / "items.jsonl"  # Fig 2 (boundary_feedback --agent terra)
+BOUNDARY_ITEMS = DATA_DIR / "boundary-feedback" / "terra" / "items.jsonl"  # fig2 = Figure 3 (boundary_feedback --agent terra)
 BOUNDARY_LABELS = DATA_DIR / "boundary-feedback" / "terra" / "labels_v1.jsonl"
 WAITING_AGENT = {"fig3a": "terra", "fig3b": "haiku-open"}
 WAITING_ROWS = ["critical", "neutral", "supportive"]  # plot_cycle.waiting_figure
@@ -633,7 +634,7 @@ def net_shift_ci(rows: list[dict], condition: str, seed: int = 0, metric=net) ->
 
 def report() -> None:
     rows = report_rows()
-    lines = [(f"Memory-prompt replay of Figures 2, 3a, 3b ({REPORT.name}; judge file {JUDGED.name}, {SAMPLES} samples per"
+    lines = [(f"Memory-prompt replay of Figures 3, 4a, 4b (sections fig2, fig3a, fig3b; {REPORT.name}; judge file {JUDGED.name}, {SAMPLES} samples per"
              " save and condition). Shares weight each sample 1/2; net = strengthened - weakened."),
              "'published' = the published label on the same messages (its pair can span more saves than the replay).",
              "expire_rules equals village on append-only saves (no compaction). Interval: 95% bootstrap over saves.", ""]  # fmt: skip
@@ -676,7 +677,7 @@ def run(limit: int | None, dry_run: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=["build", "run", "report", "judge-logged"])
-    parser.add_argument("--figures", nargs="+", default=list(FIGURES), help="judge-logged: figures to re-judge")
+    parser.add_argument("--figures", nargs="+", default=list(FIGURES), help="judge-logged: figures to re-judge (fig2 = Figure 3, fig3a = Figure 4a, fig3b = Figure 4b)")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

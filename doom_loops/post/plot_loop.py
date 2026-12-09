@@ -1,4 +1,4 @@
-"""Figure 1 (proposed): the doom loop from the post's introduction, drawn as a four-step cycle around the agent's memory.
+"""Figure 1: the doom loop from the post's introduction, drawn as a four-step cycle around the agent's memory.
 
 Usage: uv run -m doom_loops.post.plot_loop   -> outputs/figures/loop_diagram.png
 
@@ -6,7 +6,7 @@ A schematic, not a chart: no data is read. Speech bubbles and memory lines are i
 the memory lines are modeled on real ones in the post (Terra's widening "condition 9", Aug 6-17, and its inaction rules
 gaining qualifiers such as "direct, narrow"). Rules mostly grow by gaining conditions and scope, so the memory shows
 existing rules with added wording, marked like tracked changes, rather than only whole new rules.
-Colors follow Figures 2-3: brown where rules are added to, green for the weakening path that almost never happens; the
+Colors follow Figures 3, 4a and 4b: brown where rules are added to, green for the weakening path that almost never happens; the
 loop's own arrows are neutral. The one orange robot is the looping agent at different points of the cycle.
 """
 

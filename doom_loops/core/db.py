@@ -1,7 +1,7 @@
 """Read-only connection to the live AI Village database.
 
-The URI comes from VILLAGE_DB_URI in the repo's .env, else $VILLAGE_DB_URI, else the postgres MCP entry in a sibling
-agent-village/.mcp.json. It is never printed.
+The database is not public. The URI comes from VILLAGE_DB_URI in the repo's .env, else $VILLAGE_DB_URI, else the
+postgres MCP entry in a sibling agent-village/.mcp.json (the authors' local layout). It is never printed.
 """
 
 import json
@@ -25,6 +25,8 @@ def database_uri() -> str:
         return SETTINGS["VILLAGE_DB_URI"]
     if "VILLAGE_DB_URI" in os.environ:
         return os.environ["VILLAGE_DB_URI"]
+    assert MCP_CONFIG_PATH.exists(), ("VILLAGE_DB_URI is not set: this stage needs the AI Village database, which is not public "
+                                      "(see REPRODUCE.md for the steps that run from the Hugging Face dataset)")
     return json.loads(MCP_CONFIG_PATH.read_text())["mcpServers"]["postgres"]["env"]["DATABASE_URI"]
 
 

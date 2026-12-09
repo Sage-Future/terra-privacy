@@ -1,4 +1,4 @@
-"""Phase 5, pilot C ablation: which part of the stance in Terra's and Luna's notes keeps them idle at session start?
+"""Phase 5, follow-up to phase5_starts: which part of the stance in Terra's and Luna's notes keeps them idle at session start?
 
 Usage:
   uv run -m doom_loops.ablations.phase5_stance_parts tag --name starts-gpt [--dry-run]   # Sonnet 5.5 tags each memory sentence

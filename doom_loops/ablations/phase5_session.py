@@ -1,4 +1,4 @@
-"""Phase 5, pilots C and D (Claude Haiku 5.5): session-start decisions and session-note (append) calls.
+"""Phase 5, two early tests on Claude Haiku 5.5: session-start decisions and session-note (append) calls.
 
 Usage:
   uv run -m doom_loops.ablations.phase5_session prepare --name session1     # pick calls around consolidations, save inputs, memory-line items
@@ -8,11 +8,11 @@ Usage:
   uv run -m doom_loops.core.judge --judge haiku --run-name haiku-notes --items-dir ../data/un-agentic/phase5/session1/notes
   uv run -m doom_loops.ablations.phase5_session summarize --name session1
 
-Pilot C, session starts: the first action call of a session (at most START_MAX_MESSAGES messages, so the context is
+Session starts: the first action call of a session (at most START_MAX_MESSAGES messages, so the context is
 the prompt with memory and session goal, one chat update, and the pre-filled first step). Conditions:
   original, minus_restrictions (memory lines labeled restriction / boundary / inaction-default removed),
   neutral_goal (the <intention> session goal replaced by NEUTRAL_GOAL), both (both edits).
-Pilot D, session notes: the call that asks for the session's memory note (last message SESSION_MEMORY_REQUEST).
+Session notes: the call that asks for the session's memory note (last message SESSION_MEMORY_REQUEST).
 Variants: village (unchanged), concise (CONCISE_REQUEST in place of the request), no_new_rules (request plus
 NO_RULES_SUFFIX). Notes are labeled line by line with the Phase 4 memory-line labels (one judge: Haiku 5.5).
 Calls are picked around Haiku 5.5 CONSOLIDATE events, PICKS_PER_PERIOD before and after the pause-tool removal.
@@ -210,7 +210,7 @@ def run(name: str, dry_run: bool) -> None:
           f"at Haiku 5.5's long-prompt prices")  # fmt: skip
     if dry_run or not jobs:
         return
-    assert anthropic_client().api_key  # keys come from agent-village/.env (judge.api_keys)
+    assert anthropic_client().api_key  # keys come from the repo's .env (core.judge.api_key)
     asyncio.run(run_jobs(jobs, out_path, concurrency=6))
 
 
@@ -243,7 +243,7 @@ def notes_items(name: str) -> None:
 def summarize(name: str) -> None:
     out_dir = PHASE5_DIR / name
     rows = [json.loads(line) for line in (out_dir / "samples.jsonl").open()]
-    print(f"{len(rows)} samples, ${sum(r['cost_usd'] for r in rows):.2f}\n\nPILOT C: session-start decisions")
+    print(f"{len(rows)} samples, ${sum(r['cost_usd'] for r in rows):.2f}\n\nSession starts:")
     starts = [r for r in rows if r["role"] == "start"]
     for period in sorted({r["period"] for r in starts}):
         print(f"\n  period from {period}")
@@ -262,7 +262,7 @@ def summarize(name: str) -> None:
             by_index = {e["i"]: e for e in row["label"]["labels"]}
             for line in batches[item_id]["lines"]:
                 labels[line["line_hash"]] = by_index[line["i"]]
-    print("\nPILOT D: session notes (means per variant)")
+    print("\nSession notes (means per variant):")
     stats = defaultdict(list)
     for r in notes:
         lines = [t.strip()[:MAX_LINE_CHARS] for t in note_text(r).splitlines() if len(t.strip()) >= MIN_LINE_CHARS]

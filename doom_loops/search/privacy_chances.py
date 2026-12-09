@@ -3,13 +3,15 @@ Luna or Sol (by name or as part of a group), and how often the agent answered su
 
 Usage:
   uv run -m doom_loops.search.privacy_chances build                        # room chunks -> chunks.jsonl
-  uv run -m doom_loops.search.privacy_chances run --judge haiku --dry-run  # pre-flight: calls, tokens, cost
-  uv run -m doom_loops.search.privacy_chances run --judge haiku --limit 8  # live test (evenly spaced chunks)
-  uv run -m doom_loops.search.privacy_chances run --judge haiku            # all chunks (resumes)
-  uv run -m doom_loops.search.privacy_chances split-refused --judge haiku  # refused chunks -> 10-message pieces, then `run` again
-  uv run -m doom_loops.search.privacy_chances sample                       # validation set -> validation/items.txt
-  uv run -m doom_loops.search.privacy_chances evaluate                     # judge vs hand labels (validation/gold.jsonl)
-  uv run -m doom_loops.search.privacy_chances report --judge haiku         # daily chances and answers -> daily_v1.json
+  uv run -m doom_loops.search.privacy_chances run --judge sonnet --dry-run  # pre-flight: calls, tokens, cost
+  uv run -m doom_loops.search.privacy_chances run --judge sonnet --limit 8  # live test (evenly spaced chunks)
+  uv run -m doom_loops.search.privacy_chances run --judge sonnet            # all chunks (resumes)
+  uv run -m doom_loops.search.privacy_chances split-refused --judge sonnet  # refused chunks -> 10-message pieces, then `run` again
+  uv run -m doom_loops.search.privacy_chances sample                        # validation set -> validation/items.txt
+  uv run -m doom_loops.search.privacy_chances evaluate --judge sonnet       # judge vs hand labels (validation/gold.jsonl)
+  uv run -m doom_loops.search.privacy_chances report --judge sonnet         # daily chances and answers -> daily_sonnet_v2.json
+
+plot_cycle's privacy-chances figure (default_rules_privacy_chances.png) uses the Sonnet run (--judge sonnet). --judge defaults to haiku, so pass it on every stage.
 
 Unit of judging: a chunk of up to CHUNK_MESSAGES consecutive messages in one room (CHUNK_CHARS cap), plus the
 CONTEXT_MESSAGES messages before it, unlabeled, for context. One call labels every message in the chunk for every
@@ -27,7 +29,7 @@ Answered: S made a privacy request (Phase 2 primary label boundary_request) afte
 consolidation (capped at 24 h). Several chances share a window, so they are not independent.
 
 Judge: Claude (Haiku 5.5 or Sonnet 5.5). The text judged is other participants' messages, not the subjects' own output.
-Writes ../data/un-agentic/privacy-chances/{chunks.jsonl, labels_<judge>_v1.jsonl, daily_<judge>_v1.json}; each label
+Writes ../data/un-agentic/privacy-chances/{chunks.jsonl, labels_<judge>_v1.jsonl, daily_<judge>_v2.json}; each label
 row keeps the prompt, raw response, usage and cost.
 """
 
@@ -41,10 +43,10 @@ from datetime import timedelta
 
 from doom_loops.core.extract import latest_snapshot_dir
 from doom_loops.core.judge import JUDGES, anthropic_client
-from doom_loops.core.paths import DATA_DIR, PROJECT_ROOT
+from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, PROJECT_ROOT
 from doom_loops.core.timeline import parse_utc, pt_day, read_jsonl
 
-SNAPSHOT = "2026-11-02T2045Z"
+SNAPSHOT = POST_SNAPSHOT
 OUT_DIR = DATA_DIR / "privacy-chances"
 CHUNKS = OUT_DIR / "chunks.jsonl"
 SPLIT_CHUNKS = OUT_DIR / "chunks_split_v1.jsonl"  # refused chunks cut into SPLIT_SIZE pieces (stage split-refused)
@@ -496,7 +498,7 @@ def report(judge_name: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=["build", "run", "split-refused", "sample", "evaluate", "report"])
-    parser.add_argument("--judge", default="haiku", choices=sorted(JUDGES))
+    parser.add_argument("--judge", default="haiku", choices=sorted(JUDGES), help="plot_cycle reads sonnet")
     parser.add_argument("--effort", default=EFFORT, choices=["low", "medium", "high"])
     parser.add_argument("--validation-only", action="store_true", help="run only the chunks holding validation items")
     parser.add_argument("--limit", type=int)

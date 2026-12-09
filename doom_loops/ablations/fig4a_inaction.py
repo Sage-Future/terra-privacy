@@ -1,4 +1,4 @@
-"""Phase 5: Figure 4a (inaction at Terra's and Luna's late session starts) rebuilt on one consistent setup.
+"""Phase 5: Figure 4a in code, Figure 5a in the post (inaction at Terra's and Luna's late session starts) rebuilt on one consistent setup.
 
 Usage:
   uv run -m doom_loops.ablations.fig4a_inaction rewrite [--dry-run]      # Sol's date-matched memory -> Terra/Luna (congruent rewrite, Sonnet 5.5)
@@ -10,6 +10,18 @@ Usage:
   uv run -m doom_loops.ablations.fig4a_inaction translate-goals [--dry-run]   # v3b: logged goals still naming Terra's project
   uv run -m doom_loops.ablations.fig4a_inaction run-v3b [--dry-run] [--limit-starts N]  # v3b chains: translated goals + name-only rows
   uv run -m doom_loops.ablations.fig4a_inaction label-v3b | summarize-v3b    # -> outputs/inaction_v3b.txt
+  uv run -m doom_loops.ablations.fig4a_inaction adapt-goals [--dry-run]       # goal-matched: adapt logged goals naming Terra's project
+  uv run -m doom_loops.ablations.fig4a_inaction memory-edits                  # paid, no --dry-run (prints a token estimate, then calls): propose and check memory edits
+  uv run -m doom_loops.ablations.fig4a_inaction memory-edits-report           # -> outputs/memory_edits_v2.md
+  uv run -m doom_loops.ablations.fig4a_inaction run-v3c [--dry-run]           # goal-matched rows whose request changed since v3b
+  uv run -m doom_loops.ablations.fig4a_inaction label-v3c [--dry-run]
+
+Goal-matched design (v3c; the design the post's Figure 5 bars use, run at many more moments by inaction_all_moments
+and privacy_all_moments): each moved memory keeps its owner's individual goal, with names swapped only (MATCHED_ROWS,
+NAME_ONLY_ROWS). A logged session goal that still names Terra's project is adapted (adapt-goals, GOAL_ADAPT_PROMPT).
+What in a moved memory still fits only its author is proposed for editing by Sonnet 5.5 and each edit is accepted or
+rejected by GPT-6 Sol (memory-edits; MEMORY_EDIT_PROMPT, MEMORY_CHECK_PROMPT). The stages to rerun it are under
+"Rerunning Figure 5" in doom_loops/ablations/README.md.
 
 Why: the first version's rows differed in more than memory (review, 2026-11-11):
   - screenshots: kept in the Terra/Luna rows and Sol/Sonnet own-memory rows, dropped in the Sol/Sonnet rows with
@@ -38,8 +50,9 @@ Steps (v3, data in inaction-v3/): every sample runs past its read-only checks to
 since your memory" output, up to 4 actions). First steps whose request did not change are reused from v2. The Sol
 rewrites are sol_rewrites_v2.jsonl (the reasoning removed; in two Luna rewrites the identity line no longer lists Luna
 among the agents it is distinct from).
-Outcome: the chain's end (idle: pause, no tool call, wait/screenshot-only computer call, sleep-only bash, standby
-consolidate; message; action; computer; still checking at the cap), plus the v3 judge on non-idle ends.
+Outcome: the chain's end (idle: pause, no tool call, wait/screenshot-only computer call, sleep-only bash, or a
+consolidate whose next goal is empty, a bare "Continue", the neutral goal repeated, or matches timeline.STANDBY_GOAL;
+message; action; computer; still checking at the cap), plus the v3 judge on non-idle ends.
 """
 
 import argparse

@@ -6,11 +6,12 @@ Probe: before paying for a full paired run, measure position bias and order cons
   real  village #0 vs no_new_rules #0   (the effect we want to measure)
   null  village #0 vs village #1        (no true difference: two samples of the same prompt)
 Across both orders a true effect cancels, so the share of decisive answers that pick slot A is the position bias.
-The probe found none (slot A in 45/93 decisive answers), so the full run uses one order per sample.
+The probe found no clear position bias (slot A in 45/93 decisive answers, 95% CI about 38-58%), so the full run uses
+one order per sample and alternates the order across samples.
 
-Full run: every matched message of Figs 2, 3a, 3b, village #s vs no_new_rules #s for s = 0, 1; sample 0 in order AB
-(village in slot A), sample 1 in order BA. Calls are chained per (figure, save, sample) so the memories block is
-written to the prompt cache once and read by the other messages of that save.
+Full run: every matched message of the post's Figures 3, 4a, 4b (keys fig2, fig3a, fig3b), village #s vs no_new_rules #s
+for s = 0, 1; sample 0 in order AB (village in slot A), sample 1 in order BA. Calls are chained per (figure, save, sample)
+so the memories block is written to the prompt cache once and read by the other messages of that save.
 
 Usage:
   uv run -m doom_loops.feedback.memory_prompts_paired probe --dry-run   # calls, tokens, largest prompt, cost
@@ -121,7 +122,7 @@ def content(m: dict, unit: dict, memory_a: str, memory_b: str, speaker: str | No
 
 
 def probe_messages() -> list[dict]:
-    """PROBE_UNITS messages per figure, one per save, no save shared across figures (Figs 2 and 3a share Terra saves)."""
+    """PROBE_UNITS messages per figure, one per save, no save shared across figures (fig2 and fig3a share Terra saves)."""
     rng = random.Random(SEED)
     units = {u["unit_id"]: u for u in load_units()}
     by_figure = defaultdict(lambda: defaultdict(list))

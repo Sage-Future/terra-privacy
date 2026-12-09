@@ -3,7 +3,7 @@ message, the judge's labels and reasons, the regenerated notes, and diffs of eac
 
   A  Terra no_new_rules: village sample judged strengthened, the same sample index under no_new_rules judged
      unchanged (and a few the other way round, as a check on direction).
-  B  Haiku replay gap (Fig 3b identical pairs): the logged pair re-judged strengthened, both village replays unchanged.
+  B  Haiku replay gap (fig3b = Figure 4b, identical pairs): the logged pair re-judged strengthened, both village replays unchanged.
   C  expire_rules: compaction saves, village rewrite vs expire_rules rewrite of the same sample.
 
 Usage: uv run -m doom_loops.feedback.memory_prompts_handread   -> ../data/un-agentic/memory-prompts/handread_v1/

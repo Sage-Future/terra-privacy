@@ -1,5 +1,15 @@
-"""Statistics for the four-step story: (1) the waiting models are a bit more pause-prone per turn, (2) this compounds,
-(3) the resulting behavior, not the note writer, fills memory with stance, (4) memory then sustains the waiting.
+"""Tests for three steps of a proposed four-step story about the waiting models:
+  (1) Are the waiting models more pause-prone per turn?
+  (3) Does the note writer change how much waiting enters the note?
+  (4) Does removing memory rules change goal work at 12 session starts from Sep 15 on?
+Step 2 ("this compounds") is not tested here.
+
+Inputs are Phase 5 results under ../data/un-agentic/phase5/. Step 1 reads midsession-swap, early-swap and (if present)
+midsession-random, which were made by scripts that are not in this repository, so step 1 cannot be rerun from here.
+Step 3 reads notes-swap (ablations.phase5_note_writers). Step 4 reads starts-gpt, made by ablations.phase5_starts,
+ablations.phase5_stance_parts (the parts_* conditions) and ablations.phase5_rewrite_control (rewrite_strict_no_rules_feed,
+made with `--variants strict_no_rules --neutral-feed`); only its minimal_memory condition comes from a script that is not
+in this repository.
 
 Usage:
   uv run -m doom_loops.core.story_stats    # -> outputs/story_stats.txt
@@ -141,7 +151,7 @@ def ablation(conditions: list[str], control: str) -> None:
 
 
 def main() -> None:
-    say("POINT 1: per-turn disposition, owner's model excluded")
+    say("POINT 1: are the waiting models more pause-prone per turn? (owner's model excluded)")
     model_comparison("midsession-swap", lambda r: float(r["action"]["action_class"] == "idle"), "idle rate mid-session (days 1-3)")
     if (PHASE5_DIR / "midsession-random" / "action_labels.jsonl").exists():
         random_points_comparison("midsession-random")
@@ -151,7 +161,7 @@ def main() -> None:
     say("POINT 3: does the note writer matter? (positive = waiting writers put more inaction-default lines in the note)")
     writer_comparison("notes-swap", ["gpt-5.6-terra", "gpt-5.6-luna"], ["gpt-5.6-sol", "gpt-6-sol"])
     say()
-    say("POINT 4: memory sustains the waiting (session starts from Sep 15 on)")
+    say("POINT 4: does removing memory rules change goal work? (session starts from Sep 15 on)")
     ablation(["rewrite_strict_no_rules_feed", "minimal_memory", "parts_drop_all", "parts_random_all"], "parts_none")
     OUT.write_text("\n".join(lines) + "\n")
 

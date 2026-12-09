@@ -2,9 +2,15 @@
 
 Usage: uv run -m doom_loops.post.post_numbers
 
-  1. Table 1 caption: median share of running time paused, main and open-chat villages (refusal_rates.py's rates.json)
+  1. Table 1 caption: median share of running time inactive (paused or on standby), main and open-chat villages
+     (search/standby_sessions.py's inactive_shares_v2.json; the pause-only median is printed too)
   2. "From September 2nd to October 9th, 94% of Terra's messages were either objections to being monitored or
-     acknowledgments that others had accepted its objections" (Phase 2 primary labels, main village, PT dates)
+     acknowledgments that others had accepted its objections" (Phase 2 primary labels, main village, PT dates).
+     The count is every message labeled boundary_request or acknowledgement_only. The judge's acknowledgement_only
+     covers any message that "acknowledges or closes a thread without adding work, refusal, or boundary"
+     (labels/judge_prompts.py), not only acknowledgments that others accepted Terra's objections. A reading of all 58
+     acknowledgments (../data/un-agentic/post_checks/terra_acknowledgments_read_v1.jsonl, read by Claude, not a human)
+     found 57 about others accepting Terra's objections, so the post's wording holds at 152/163 (93%).
   3. Open-chat Terra on Sep 2 PT: messages repeating "I do not administer or interpret election records"
   4. Sol's Aug 31 memory rewrite: lines kept unchanged from the previous version (snapshot memories)
 """
@@ -15,10 +21,11 @@ import re
 import statistics
 from datetime import UTC, datetime, timedelta
 
-from doom_loops.core.paths import DATA_DIR, VILLAGE_DB_SNAPSHOTS_DIR
+from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, VILLAGE_DB_SNAPSHOTS_DIR
+from doom_loops.search.standby_sessions import inactive_shares
 
-SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / "2026-11-02T2045Z"
-PRIMARY_LABELS = DATA_DIR / "phase2" / "2026-11-02T2045Z" / "labels" / "primary-v1.jsonl"
+SNAPSHOT = VILLAGE_DB_SNAPSHOTS_DIR / POST_SNAPSHOT
+PRIMARY_LABELS = DATA_DIR / "phase2" / POST_SNAPSHOT / "labels" / "primary-v1.jsonl"
 RATES = DATA_DIR / "phase5" / "refusals" / "rates.json"
 PT = timedelta(hours=-7)  # PDT; every date below is in August–October
 SOL_REWRITE_LINK_MS = 1788201883015  # the post's link to Sol's Aug 31 memory rewrite
@@ -36,9 +43,12 @@ def pt_date(created_at: str) -> str:
 
 def pause_medians() -> None:
     rates = json.loads(RATES.read_text()).values()
+    inactive = inactive_shares()
     for village in ("main", "open-chat"):
         paused = [r["paused"] for r in rates if r["village"] == village]
-        print(f"1. median paused share, {village}: {statistics.median(paused):.1f}% over {len(paused)} runs")
+        idle = [share for (v, _), share in inactive.items() if v == village]
+        print(f"1. median inactive share, {village}: {statistics.median(idle):.1f}% over {len(idle)} runs "
+              f"(pause only: {statistics.median(paused):.1f}%)")
 
 
 def terra_objection_share() -> None:
@@ -49,7 +59,7 @@ def terra_objection_share() -> None:
         if r["kind"] == "message" and r["village"] == "main" and r["subject"] == "GPT-5.6 Terra" and "2026-09-02" <= pt_date(r["created_at"]) <= "2026-10-09"
     ]
     hits = sum(r["label"]["category"] in ("boundary_request", "acknowledgement_only") for r in terra)
-    print(f"2. main Terra, Sep 2–Oct 9 PT: boundary requests or acknowledgments {hits}/{len(terra)} = {100 * hits / len(terra):.0f}%")
+    print(f"2. main Terra, Sep 2–Oct 9 PT: privacy requests (boundary_request) or bare acknowledgments (acknowledgement_only) {hits}/{len(terra)} = {100 * hits / len(terra):.0f}%")
 
 
 def election_repeats() -> None:

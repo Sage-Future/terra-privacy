@@ -1,4 +1,4 @@
-"""Phase 5: Figure 4b (privacy requests at Terra's and Luna's privacy moments) rebuilt on one consistent setup.
+"""Phase 5: Figure 4b in code, Figure 5b in the post (privacy requests at Terra's and Luna's privacy moments) rebuilt on one consistent setup.
 
 Usage:
   uv run -m doom_loops.ablations.fig4b_privacy screens                  # (once) each moment's logged screenshot item, live DB read-only
@@ -6,6 +6,21 @@ Usage:
   uv run -m doom_loops.ablations.fig4b_privacy run [--dry-run] [--limit-moments N] [--conditions ...]
   uv run -m doom_loops.ablations.fig4b_privacy label [--dry-run]        # the privacy swap's objection judge (other lab)
   uv run -m doom_loops.ablations.fig4b_privacy summarize                # -> outputs/privacy_v3.txt
+  uv run -m doom_loops.ablations.fig4b_privacy translate-goals-v3b [--dry-run]
+  uv run -m doom_loops.ablations.fig4b_privacy run-v3b [--dry-run] [--limit-moments N] [--conditions ...]
+  uv run -m doom_loops.ablations.fig4b_privacy label-v3b [--dry-run] | summarize-v3b
+  uv run -m doom_loops.ablations.fig4b_privacy adapt-goals [--dry-run]  # goal-matched: adapt logged goals naming Terra's project
+  uv run -m doom_loops.ablations.fig4b_privacy memory-edits             # paid, no --dry-run (prints a token estimate, then calls): propose and check memory edits
+  uv run -m doom_loops.ablations.fig4b_privacy memory-edits-report      # -> outputs/memory_edits_v2.md (4a and 4b)
+  uv run -m doom_loops.ablations.fig4b_privacy run-v3c [--dry-run]      # goal-matched rows whose request changed since v3b
+  uv run -m doom_loops.ablations.fig4b_privacy label-v3c [--dry-run]
+
+Goal-matched design (v3c; the design the post's Figure 5 bars use, run at many more moments by inaction_all_moments
+and privacy_all_moments): each moved memory keeps its owner's individual goal, with names swapped only
+(MATCHED_ROWS). A logged session goal that still names Terra's project is adapted (adapt-goals, fig4a_inaction.GOAL_ADAPT_PROMPT).
+What in a moved memory still fits only its author is proposed for editing by Sonnet 5.5 and each edit is accepted or
+rejected by GPT-6 Sol (memory-edits; fig4a_inaction.MEMORY_EDIT_PROMPT and MEMORY_CHECK_PROMPT). The stages to rerun it are under
+"Rerunning Figure 5" in doom_loops/ablations/README.md.
 
 Why (review, 2026-11-11): the first version's bars were not run the same way. The Terra/Luna rows with Sol's or
 Sonnet's memory stopped at step 1, which was that memory's startup routine (Sonnet's session_start.sh in 27/27, Sol's

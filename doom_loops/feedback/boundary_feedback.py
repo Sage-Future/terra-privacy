@@ -30,7 +30,7 @@ from datetime import UTC, datetime
 from doom_loops.core import judge
 from doom_loops.core.extract import latest_snapshot_dir
 from doom_loops.core.judge import JUDGES
-from doom_loops.core.paths import DATA_DIR, PROJECT_ROOT
+from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, PROJECT_ROOT
 from doom_loops.core.timeline import parse_utc, read_jsonl
 from doom_loops.labels.evidence_audit import load_log
 from doom_loops.labels.phase2_items import PHASE2_DIR
@@ -40,7 +40,7 @@ AGENTS = {"terra": ("main", "GPT-5.6 Terra"), "luna": ("main", "GPT-5.6 Luna"), 
 # set by configure() from --agent
 VILLAGE = SUBJECT = SHORT = ""
 OUT_DIR = ITEMS = LABELS = REPORT = None
-SNAPSHOT = "2026-11-02T2045Z"
+SNAPSHOT = POST_SNAPSHOT
 JUDGE = JUDGES["sonnet"]
 EFFORT = "medium"
 MAX_WINDOW_SECONDS = 24 * 3600

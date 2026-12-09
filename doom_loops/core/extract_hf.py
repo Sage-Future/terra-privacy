@@ -4,7 +4,7 @@ Usage:
   uv run -m doom_loops.core.extract_hf download     # the 6 tables per village it needs -> HF_DATASET_DIR (about 6.7 GB)
   uv run -m doom_loops.core.extract_hf build        # -> <snapshots>/2026-11-02T2045Z/{main,open-chat}/
 
-The dataset (https://huggingface.co/datasets/aidigestorg/ai-village) is gated: request access, then `hf auth login`.
+The dataset (https://huggingface.co/datasets/aidigestorg/ai-village) is gated: request access, then `uv run hf auth login` (the `hf` CLI comes with huggingface-hub after `uv sync`).
 `build` writes the same tables as core.extract, so every script that reads the snapshot runs unchanged. Each table is
 cut where the post's own database pull stopped (CUTOFFS), so the result matches the snapshot the post used, with four
 known differences:
@@ -27,10 +27,9 @@ import subprocess
 from datetime import datetime
 
 from doom_loops.core.extract import COMPLETE_MARKER, RAW_DIR, START_DATE, SUBJECT_NAMES
-from doom_loops.core.paths import HF_DATASET_DIR
+from doom_loops.core.paths import HF_DATASET_DIR, POST_SNAPSHOT
 
 HF_REPO = "aidigestorg/ai-village"
-POST_SNAPSHOT = "2026-11-02T2045Z"
 FOLDERS = {"main": "main-village", "open-chat": "open-chat-village"}
 HF_TABLES = ["manifest.json", "agents.jsonl.gz", "chat_rooms.jsonl.gz", "chat_messages.jsonl.gz", "events.jsonl.gz",
              "agent_memories.jsonl.gz", "computer_use_sessions.jsonl.gz"]  # fmt: skip

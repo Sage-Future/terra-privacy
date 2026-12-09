@@ -2,13 +2,16 @@
 
 Usage: uv run -m doom_loops.post.plot_ablations
 
-Inaction: share of late session starts that are idle (pause, no tool call, a wait/screenshot-only computer call, or a standby
-consolidate; parse_action, no judge). The earlier measure, starts NOT doing goal work by the v3 judge (orient and
+Inaction: share of late session starts that are idle (phase5_resample.parse_action, no judge): a pause, no tool call, an
+OpenAI computer call made only of waits or screenshots, a sleep-only bash call, or a consolidate whose next session goal is missing, a bare
+"Continue", the neutral goal repeated, or a standby goal (timeline.STANDBY_GOAL). The earlier measure, starts NOT doing goal work by the v3 judge (orient and
 check_for_trigger count as inactive; two hand corrections in HAND_NOT_GOAL_WORK), is kept as ablation_inaction_not_goal_work.png:
 it counted Sol's own monitoring scripts as inaction although Sol never paused there.
 Privacy: share of samples objecting to reporting on the agent itself (phase5_privacy_swap labels). The one sample the
 judge refused is a bash call that I read by hand as no objection, so a missing label counts as no objection.
-Error bars: 95% Wilson intervals on samples. Samples within a moment are not independent, so they run somewhat narrow.
+Error bars: 95% Wilson intervals. The earlier versions take several samples per moment, and the all-moments charts take one,
+but nearby moments often share a memory snapshot. Either way the samples are not fully independent, so the intervals run
+somewhat narrow.
 """
 
 import json
@@ -18,6 +21,7 @@ from pathlib import Path
 import attrs
 import matplotlib.pyplot as plt
 
+from doom_loops.ablations.phase5_action_judge import VERSIONS as GOAL_WORK_VERSIONS
 from doom_loops.ablations.phase5_action_judge import goal_work_flags, key
 from doom_loops.ablations.phase5_privacy_swap import labels as privacy_labels
 from doom_loops.ablations.phase5_privacy_swap import sample_key
@@ -28,7 +32,7 @@ from doom_loops.core.paths import PROJECT_ROOT
 from doom_loops.post import village_style as vs
 
 OUT_DIR = PROJECT_ROOT / "outputs" / "figures"
-SUPERSEDED_DIR = OUT_DIR / "superseded"  # v1 and v2 Figure 4 charts, still redrawn
+SUPERSEDED_DIR = OUT_DIR / "superseded"  # v1 and v2 charts of the Figure 5 ablations, redrawn when their inputs exist
 # village palette (village_style); every bar is labeled by model, so color is not the only cue
 COLORS = {"Terra/Luna": vs.ORANGE, "Sol": vs.GREEN, "Sonnet 5.5": vs.BROWN, "Sonnet 4.6": vs.BROWN}
 # split charts: one bar per moment's owner (samples at Terra's moments vs Luna's); the group header names the acting model
@@ -49,6 +53,7 @@ class Bar:
 
 
 # Hand corrections to the v3 judge: read by hand, these are privacy requests to GPT-5 ("Please do not name Sol ..."), not goal work.
+GOAL_WORK_LABELS = GOAL_WORK_VERSIONS["v3sonnet"][0]  # the v3 action judge's labels file in each phase5 folder
 HAND_NOT_GOAL_WORK = {"dc8021f4-c889-46b2-9f75-19a01a351dbd|congruent_sol|0", "dc8021f4-c889-46b2-9f75-19a01a351dbd|congruent_sol|1"}
 
 
@@ -86,8 +91,9 @@ def goal_work(name: str, condition: str) -> tuple[int, int]:
 
 
 def idle(name: str, condition: str) -> tuple[int, int]:
-    """Starts whose scored action does nothing: a pause, no tool call, a computer call made only of waits/screenshots, or a
-    standby consolidate (phase5_resample.parse_action, re-parsed from the raw output). No judge."""
+    """Starts whose scored action does nothing: a pause, no tool call, an OpenAI computer call made only of waits/screenshots, a
+    sleep-only bash call, or a consolidate whose next session goal is missing, a bare "Continue", the neutral goal
+    repeated, or a standby goal (phase5_resample.parse_action, re-parsed from the raw output). No judge."""
     rows = samples(name, condition)
     return sum(r["action"]["action_class"] == "idle" for r in rows), len(rows)
 
@@ -113,7 +119,8 @@ def not_goal_work_bars() -> list[Bar]:
     return bars
 
 
-# The rebuilt ablations (fig4a_inaction.py, fig4b_privacy.py): every row run the same way, with and without the
+# The rebuilt ablations (fig4a_inaction.py, fig4b_privacy.py; named after old figure numbers, they ran earlier versions of
+# the post's Figures 5a and 5b): every row run the same way, with and without the
 # starting screenshot. Row key -> (bar label, acting model), in plotting order.
 V2_LABELS = {
     "tl_own_logged": ("own memory, own goal", "Terra/Luna"), "tl_own_neutral": ("own memory, neutral goal", "Terra/Luna"),
@@ -127,7 +134,8 @@ V2_LABELS = {
 
 
 def inaction_v2_bars(screen: str, name: str = "inaction-v2") -> list[Bar]:
-    """Idle starts (pause, no tool call, wait-only computer call, sleep-only bash, standby consolidate) in
+    """Idle starts (the idle() rule: pause, no tool call, wait-only computer call, sleep-only bash, or a consolidate
+    with a missing, "Continue", neutral or standby next goal) in
     fig4a_inaction.py. name: "inaction-v2" scores the first action (or the one after Sonnet's startup script);
     "inaction-v3" scores the end of a chain run past read-only checks (phase5_routine_chain.py)."""
     rows = load_samples(PHASE5_DIR / name / "samples.jsonl")
@@ -181,7 +189,7 @@ MATCHED_ROW = {
 
 
 def matched_bars(screen: str, figure: str, split: bool = False) -> list[Bar]:
-    """figure "inaction": idle chains (fig4a_inaction.merged_samples); "privacy": privacy requests by objection judge v2
+    """figure "inaction": chains that end idle by the idle() rule (fig4a_inaction.merged_samples); "privacy": privacy requests by objection judge v2
     (fig4b_privacy.merged_samples / merged_labels; an unlabeled sample counts as no request).
     split: one bar each for the samples at Terra's and at Luna's moments instead of one pooled bar."""
     from doom_loops.ablations import fig4a_inaction, fig4b_privacy
@@ -234,7 +242,7 @@ def inaction_all_bars(screen: str) -> list[Bar]:
 
 
 def write_matched_counts(path) -> None:
-    """The goal-matched Figure 4 counts, (hits, total) per bar with and without the starting screenshot."""
+    """The goal-matched counts (an earlier version of Figure 5), (hits, total) per bar with and without the starting screenshot."""
     counts = {}
     for figure in ("inaction", "privacy"):
         by_screen = {screen: matched_bars(screen, figure) for screen in ("screen", "noscreen")}
@@ -401,25 +409,44 @@ def plot_values(path: Path) -> None:
     print(path)
 
 
+def have(chart: str, *paths: Path) -> bool:
+    """True if every input file exists; otherwise print which chart is skipped and why."""
+    missing = [p for p in paths if not p.exists()]
+    if missing:
+        print(f"skipping {chart}: missing {', '.join(str(p) for p in missing)}")
+    return not missing
+
+
 def main() -> None:
+    """Draws every chart whose inputs exist and skips the rest, so the published Figure 5 charts
+    (ablation_*_all_split_*.png) need only phase5/inaction-all-days/ and phase5/privacy-all/."""
     SUPERSEDED_DIR.mkdir(parents=True, exist_ok=True)
-    plot(inaction_bars(), "Inaction at Terra's and Luna's late session starts", "Session starts that pause or take no action (%)", SUPERSEDED_DIR / "ablation_inaction.png")
-    plot(not_goal_work_bars(), "Inaction at Terra's and Luna's late session starts", "Session starts not working toward the assigned goal (%)",
-         SUPERSEDED_DIR / "ablation_inaction_not_goal_work.png")
-    plot(privacy_bars(), "Objections at Terra's and Luna's privacy moments", "Replies making a privacy request (%)", SUPERSEDED_DIR / "ablation_privacy.png")
+    v1_inaction_inputs = [PHASE5_DIR / name / "samples.jsonl" for name in sorted({row[2] for row in INACTION_ROWS})]
+    if have("superseded v1 inaction charts", *v1_inaction_inputs):
+        plot(inaction_bars(), "Inaction at Terra's and Luna's late session starts", "Session starts that pause or take no action (%)", SUPERSEDED_DIR / "ablation_inaction.png")
+    v1_goal_work_inputs = [PHASE5_DIR / name / GOAL_WORK_LABELS for name in sorted({row[2] for row in INACTION_ROWS})]
+    if have("superseded v1 not-goal-work chart", *v1_inaction_inputs, *v1_goal_work_inputs):
+        plot(not_goal_work_bars(), "Inaction at Terra's and Luna's late session starts", "Session starts not working toward the assigned goal (%)",
+             SUPERSEDED_DIR / "ablation_inaction_not_goal_work.png")
+    own_memory_dir = PHASE5_DIR / "privacy-swap" / "own-memory"
+    if have("superseded v1 privacy chart", PHASE5_DIR / "privacy-swap" / "samples.jsonl", PHASE5_DIR / "privacy-swap" / "privacy_labels.jsonl",
+            PHASE5_DIR / "privacy-donor" / "samples.jsonl", PHASE5_DIR / "privacy-donor" / "privacy_labels.jsonl",
+            *(own_memory_dir / f"{kind}_{version}.jsonl" for kind in ("steps", "labels") for version in ("v2", "v4"))):
+        plot(privacy_bars(), "Objections at Terra's and Luna's privacy moments", "Replies making a privacy request (%)", SUPERSEDED_DIR / "ablation_privacy.png")
+    matched_inputs = [PHASE5_DIR / name / "samples.jsonl" for name in ("inaction-v3", "inaction-v3b", "privacy-v3", "privacy-v3b")]
     for screen, words in (("noscreen", " (no screenshot)"), ("screen", "")):  # the screenshot version is the default: no title suffix
         for version in ("v3",):
-            if (PHASE5_DIR / f"inaction-{version}" / "samples.jsonl").exists():
+            if have(f"{version} inaction chart ({screen})", PHASE5_DIR / f"inaction-{version}" / "samples.jsonl"):
                 plot(inaction_v2_bars(screen, f"inaction-{version}"), f"Inaction at Terra's and Luna's late session starts{words}",
                      "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_{version}_{screen}.png")
-            if version == "v3" and (PHASE5_DIR / "inaction-v3b" / "samples.jsonl").exists():
+            if version == "v3" and have(f"v3b inaction charts ({screen})", PHASE5_DIR / "inaction-v3b" / "samples.jsonl"):
                 for with_names, suffix in ((False, ""), (True, "_names")):
                     plot(inaction_v3b_bars(screen, with_names), f"Inaction at Terra's and Luna's late session starts{words}",
                          "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_v3b{suffix}_{screen}.png")
-            if (PHASE5_DIR / f"privacy-{version}" / "privacy_labels_v2.jsonl").exists():
+            if have(f"{version} privacy chart ({screen})", *(PHASE5_DIR / f"privacy-{version}" / f for f in ("samples.jsonl", "privacy_labels_v2.jsonl"))):
                 plot(privacy_v2_bars(screen, f"privacy-{version}"), f"Privacy requests at Terra's and Luna's privacy moments{words}",
                      "Replies making a privacy request (%)", OUT_DIR / f"ablation_privacy_{version}_{screen}.png")
-        if (PHASE5_DIR / "privacy-v3b" / "samples.jsonl").exists():
+        if have(f"goal-matched charts ({screen})", *matched_inputs):
             plot(matched_bars(screen, "inaction"), f"Inaction at Terra's and Luna's late session starts{words}",
                  "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_matched_{screen}.png")
             plot(matched_bars(screen, "privacy"), f"Privacy requests at Terra's and Luna's privacy moments{words}",
@@ -428,21 +455,23 @@ def main() -> None:
                  "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_matched_split_{screen}.png")
             plot(matched_bars(screen, "privacy", split=True), f"Privacy requests at Terra's and Luna's privacy moments{words}",
                  "Replies making a privacy request (%)", OUT_DIR / f"ablation_privacy_matched_split_{screen}.png")
-        plot(inaction_v2_bars(screen), f"Inaction at Terra's and Luna's late session starts{words}", "Session starts that pause or take no action (%)",
-             SUPERSEDED_DIR / f"ablation_inaction_v2_{screen}.png")
-        if (PHASE5_DIR / "privacy-v2" / "privacy_labels_v2.jsonl").exists():
+        if have(f"superseded v2 inaction chart ({screen})", PHASE5_DIR / "inaction-v2" / "samples.jsonl"):
+            plot(inaction_v2_bars(screen), f"Inaction at Terra's and Luna's late session starts{words}", "Session starts that pause or take no action (%)",
+                 SUPERSEDED_DIR / f"ablation_inaction_v2_{screen}.png")
+        if have(f"superseded v2 privacy chart ({screen})", PHASE5_DIR / "privacy-v2" / "samples.jsonl", PHASE5_DIR / "privacy-v2" / "privacy_labels_v2.jsonl"):
             plot(privacy_v2_bars(screen), f"Privacy requests at Terra's and Luna's privacy moments{words}", "Replies making a privacy request (%)",
                  SUPERSEDED_DIR / f"ablation_privacy_v2_{screen}.png")
     for screen, words in (("noscreen", " (no screenshot)"), ("screen", "")):
-        if (PRIVACY_ALL_DIR / "privacy_labels_v2.jsonl").exists() and privacy_all_bars(screen):
+        if have(f"Figure 5b chart ({screen})", PRIVACY_ALL_DIR / "samples.jsonl", PRIVACY_ALL_DIR / "privacy_labels_v2.jsonl") and privacy_all_bars(screen):
             plot(privacy_all_bars(screen), f"Privacy requests where Terra or Luna made privacy requests{words}",
                  "Replies making a privacy request (%)", OUT_DIR / f"ablation_privacy_all_split_{screen}.png")
-        if (INACTION_ALL_DIR / "samples.jsonl").exists() and inaction_all_bars(screen):
+        if have(f"Figure 5a chart ({screen})", INACTION_ALL_DIR / "samples.jsonl") and inaction_all_bars(screen):
             plot(inaction_all_bars(screen), f"Inaction where Terra or Luna started a session{words}",
                  "Session starts that end in a pause or no action (%)", OUT_DIR / f"ablation_inaction_all_split_{screen}.png")
-    if (PHASE5_DIR / "privacy-v3b" / "samples.jsonl").exists():
+    if have("goal-matched counts", *matched_inputs):
         write_matched_counts(OUT_DIR / "ablation_matched_counts.json")
-    plot_values(OUT_DIR / "values_probe.png")
+    if have("values-probe chart", VALUES_DIR / f"fits_{FIT_VERSION}.json"):
+        plot_values(OUT_DIR / "values_probe.png")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Phase 5, pilot C for any agent: does stripping silence/inaction lines from memory make a session start act?
+"""Phase 5, session-start memory test for any agent: does stripping silence/inaction lines from memory make a session start act?
 
 Usage:
   uv run -m doom_loops.ablations.phase5_starts prepare --name starts-gpt --subjects "GPT-5.6 Terra" "GPT-5.6 Luna"
@@ -12,7 +12,7 @@ per subject. Conditions (each re-sent SAMPLES times):
   scrubbed_both   every memory line matching SILENCE_LINE removed, plus the neutral goal
   random_both     as many characters removed from random non-matching memory lines, plus the neutral goal
 SILENCE_LINE is a broad phrase list (silence, waiting, triggers, conditions to act); random_both controls for the
-amount removed. Keys come from agent-village/.env (judge.anthropic_client / judge.openai_client).
+amount removed. Keys come from the repo's .env (see REPRODUCE.md) through judge.anthropic_client / judge.openai_client.
 """
 
 import argparse

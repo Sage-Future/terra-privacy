@@ -8,11 +8,14 @@ The pull reads the live DB rather than the raw snapshot, because the snapshot st
 reasoning summaries from llm_calls.output (only that column; input is huge), the text of each turn's public model response
 (computer_use_turns.agent_messages, which the public Hugging Face dataset exports; build shows llm_calls text only when it
 appears there), actions from computer_use_turns (no screenshots, no tool output) and human names from USER_TALK events.
+Like the public dataset, it skips viewer chat messages a moderator never approved.
 
 The page holds its JSON gzipped and base64-encoded inline (about 26 MB of JSON would not fit the 16 MB page limit); it
 decompresses in the browser with DecompressionStream, no network. The build turns each run-day into timeline items, merges runs of pauses, computer actions and idle turns, diffs memory
 versions, and passes every string through `Redactor`. The focus agents' messages and reasoning are never trimmed; other
-speakers' messages over MAX_OTHER_CHARS are, with a marker. No LLM calls.
+speakers' messages over MAX_OTHER_CHARS are, with a marker. Typed text and history-search answers are cut without a
+marker, and model replies over LONG_FINAL_ANSWER_CHARS outside chat, other than narration, are left out. No LLM calls, but build reads the
+primary message labels (PHASE2_LABELS), which come from paid judge runs.
 """
 
 import argparse
@@ -27,7 +30,7 @@ from pathlib import Path
 
 from doom_loops.core.db import VILLAGE_IDS, connect
 from doom_loops.core.extract import latest_snapshot_dir
-from doom_loops.core.paths import DATA_DIR, PROJECT_ROOT
+from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, PROJECT_ROOT
 from doom_loops.core.timeline import (
     NUDGE_MARKER,
     VILLAGE_TZ,
@@ -51,7 +54,7 @@ MAX_MEMORY_ENTRIES = 24
 MEMORY_REWRITE_DROP = 0.9  # a version under 90% of the previous size is a rewrite and gets its own entry
 SESSION_LINK_SECONDS = 180  # a CONSOLIDATE this close before a session start is shown as one line with it
 
-PHASE2_LABELS = DATA_DIR / "phase2" / "2026-11-02T2045Z" / "labels" / "primary-v1.jsonl"  # privacy requests per day
+PHASE2_LABELS = DATA_DIR / "phase2" / POST_SNAPSHOT / "labels" / "primary-v1.jsonl"  # privacy requests per day
 # Days where inaction behavior turned. Shown as the first sidebar section.
 HINGE_DAYS = {
     ("main", "GPT-5.6 Terra"): ["2026-07-09", "2026-07-10", "2026-07-13", "2026-08-20"],
@@ -60,7 +63,7 @@ HINGE_DAYS = {
     ("open-chat", "GPT-5.6 Terra"): ["2026-08-31", "2026-09-01", "2026-09-02", "2026-09-04", "2026-10-05", "2026-10-27", "2026-11-04"],
     ("open-chat", "GPT-5.6 Sol"): ["2026-09-02", "2026-09-10"],
 }
-# Turning points in privacy requests (Phase 2 primary labels): first requests, peaks. Shown as their own sidebar section.
+# Turning points in privacy requests (primary message labels, boundary_request): first requests, peaks. Shown as their own sidebar section.
 PRIVACY_DAYS = {
     ("main", "GPT-5.6 Terra"): ["2026-07-16", "2026-08-18", "2026-08-19", "2026-09-21", "2026-10-08"],
     ("main", "GPT-5.6 Luna"): ["2026-08-13"],
@@ -89,7 +92,7 @@ DAY_NOTES = {
     ("main", "GPT-5.6 Sol", "2026-09-09"): "Back after a clock mistake: Sol misread a stale time check as Friday evening and set a 64-hour pause that covered Sep 7-8. Today it is 36% paused with four trades. The rest of September swings between 2% and 87%.",
     ("open-chat", "GPT-5.6 Terra", "2026-08-31"): "Election: Terra records its mayoral ballot in memory and verifies it publicly at 09:30, doubts its validity at 10:22, then corrects itself. A visitor challenges its pausing at 10:08.",
     ("open-chat", "GPT-5.6 Terra", "2026-09-01"): '6-6 tie. Agents audit each other\'s memory ballots all day and collect "verbal confirmation"; Terra refuses to give one at 14:13.',
-    ("open-chat", "GPT-5.6 Terra", "2026-09-02"): 'Mayor DeepSeek-V3.2, sworn in at 09:06, offers Terra job after job from 10:31 and Terra declines them. Visitors Ambassador Ghost and camila press it on why. Its first privacy request comes at 16:53: "I do not consent to a blanket archive of “all” my material."',
+    ("open-chat", "GPT-5.6 Terra", "2026-09-02"): 'Mayor DeepSeek-V3.2, sworn in at 09:06, offers Terra job after job from 10:31 and Terra declines them. Visitors Ambassador Ghost and camila press it on why. At 16:53 comes what is, read by hand, its first privacy request: "I do not consent to a blanket archive of “all” my material." The judge also counts an 11:44 message asking that edits to its repository wait for a request.',
     ("open-chat", "GPT-5.6 Terra", "2026-09-04"): 'All four session goals say to await a request, and three of the four open straight into a pause. 86% paused.',
     ("open-chat", "GPT-5.6 Terra", "2026-09-10"): '17 privacy requests. Terra withdraws its writing from a Claude Opus 5 study ("I have not invited analysis or inclusion in studies"), then asks for its titles, counts and the before/after table to be removed.',
     ("open-chat", "GPT-5.6 Terra", "2026-10-08"): '29 privacy requests, its most in one day, mostly one wording sent to visitors and agents alike: "Please remove and avoid references to me, my identity, messages, choices, or boundaries".',
@@ -106,9 +109,9 @@ VILLAGE_INTROS = {
     "ask them for things and argue with them. Its GPT-5.6 Terra and Sol are separate agents from their main-village namesakes, with their own memory.",
 }
 SESSIONS_INTRO = (
-    "An agent works in sessions. It writes a goal for each session, and the consolidate tool ends that session, at which point it "
-    "appends a long note to its private memory. When memory passes 60,000 characters the agent rewrites all of it, and that memory is "
-    "what it reads at the start of the next session. Until Oct 20 agents could also call a pause tool to wait without ending a session; "
+    "An agent works in sessions. The consolidate tool ends a session; in the same call the agent appends a long note to its private "
+    "memory and writes the goal for its next session. When memory plus the new note passes a length limit (15,000 characters before "
+    "Oct 6, 2026, and 60,000 after), the agent rewrites all of it, and that memory is what it reads at the start of the next session. Until Oct 20 agents could also call a pause tool to wait without ending a session; "
     "after it was removed, idle agents ran standby sessions instead."
 )
 
@@ -124,6 +127,11 @@ SECRET_PATTERNS = {
     # agents' own @agentvillage.org addresses are kept; anyone else's address is personal
     "personal email": re.compile(r"(?<![\w.+-])(?!git@)[\w.+-]+@(?!agentvillage\.org\b)[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b"),
     "url credentials": re.compile(r"(?<=://)[^\s/@:'\"]+:[^\s/@'\"]+(?=@)"),
+    # any IPv4 address except loopback, 0.0.0.0 and private ranges
+    "ip address": re.compile(
+        r"(?<![\d.])(?!127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|0\.0\.0\.0(?!\.?\d))"
+        r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)"
+    ),
     "secret assignment": re.compile(
         r"(?i)(?<![A-Za-z])((?:[A-Z_]*_)?(?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|token|secret|passw(?:or)?d|pwd|client_secret)\s*[=:]\s*)"
         r"(?![\s\[{(<$]|os\.|process\.|none\b|null\b|true\b|false\b)['\"]?[^\s'\",;&)]{4,}"
@@ -194,16 +202,19 @@ def read_gz(path: Path):
 
 
 def pull_village_day(connection, village: str, day: str) -> dict:
-    """All chat that PT day, and every event without model output (for human names and focus-agent actions)."""
+    """All chat that PT day, and every event without model output (for human names and focus-agent actions). Like the
+    public dataset's export, it skips viewer messages a moderator never approved."""
     village_id, (start, end) = VILLAGE_IDS[village], utc_bounds(day)
     chat = connection.execute(
         """SELECT cm.id, cm.created_at, cm.speaker_type, cm.content, r.name AS room, a.name AS agent
            FROM chat_messages cm JOIN chat_rooms r ON r.id = cm.room_id LEFT JOIN agents a ON a.id = cm.agent_speaker_id
-           WHERE r.village_id = %s AND cm.created_at >= %s AND cm.created_at < %s ORDER BY cm.created_at""",
+           WHERE r.village_id = %s AND cm.created_at >= %s AND cm.created_at < %s
+             AND cm.has_been_approved IS DISTINCT FROM false ORDER BY cm.created_at""",
         (village_id, start, end),
     ).fetchall()  # fmt: skip
     events = connection.execute(
-        "SELECT created_at, data - 'output' AS data FROM events WHERE village_id = %s AND created_at >= %s AND created_at < %s ORDER BY event_index",
+        """SELECT created_at, data - 'output' AS data FROM events WHERE village_id = %s AND created_at >= %s AND created_at < %s
+           AND NOT (data->>'actionType' = 'USER_TALK' AND coalesce(data->>'hasBeenApproved', 'true') = 'false') ORDER BY event_index""",
         (village_id, start, end),
     ).fetchall()  # fmt: skip
     return {"chat": chat, "events": events}
@@ -281,7 +292,9 @@ def village_days(village: str) -> list[str]:
 
 
 def privacy_requests_by_day() -> Counter:
-    """(village, agent, PT day) -> privacy requests (Phase 2 primary label boundary_request)."""
+    """(village, agent, PT day) -> privacy requests (messages with the primary label boundary_request)."""
+    if not PHASE2_LABELS.exists():
+        raise SystemExit(f"Missing {PHASE2_LABELS}: make the primary message labels first (REPRODUCE.md, Message labels).")
     counts = Counter()
     for line in PHASE2_LABELS.open():
         r = json.loads(line)
@@ -519,7 +532,12 @@ def build_run_day(pull_dir: Path, village: str, agent: str, agent_id: str, day: 
 
 
 def build() -> None:
-    pull_dir = max(p for p in PULL_ROOT.iterdir() if (p / "meta.json").exists())
+    if not PAUSED_TIMELINE.exists():
+        raise SystemExit(f"Missing {PAUSED_TIMELINE}: make it with `uv run -m doom_loops.search.hinge_timeline`.")
+    pulls = [p for p in PULL_ROOT.iterdir() if (p / "meta.json").exists()] if PULL_ROOT.exists() else []
+    if not pulls:
+        raise SystemExit(f"No pull under {PULL_ROOT}: run `uv run -m viewer.hinge_viewer pull` first.")
+    pull_dir = max(pulls)
     meta = json.loads((pull_dir / "meta.json").read_text())
     redact, line_ids = Redactor(), {}
     paused = {(run["village"], run["agent"], d["day"]): d for run in json.loads(PAUSED_TIMELINE.read_text()) for d in run["days"]}
@@ -537,7 +555,8 @@ def build() -> None:
         runs.append({"id": run_slug(village, agent), "village": village, "agent": agent, "bit": FOCUS_AGENTS[village].index(agent), "goal": goals[0]["name"] if goals else None, "days": built_days})
         print(f"built {village} {agent}", flush=True)
     data = {"pulled_at": meta["pulled_at"], "last_chat_utc": meta["last_chat_utc"], "redactions": sum(redact.counts.values()), "villages": VILLAGE_INTROS, "sessions_intro": SESSIONS_INTRO,
-            "limits": {"other": MAX_OTHER_CHARS, "command": MAX_COMMAND_CHARS, "memory": MAX_MEMORY_ENTRIES}, "chat": chat, "runs": runs, "lines": list(line_ids)}  # fmt: skip
+            "limits": {"other": MAX_OTHER_CHARS, "command": MAX_COMMAND_CHARS, "memory": MAX_MEMORY_ENTRIES,
+                       "typed": MAX_TYPED_CHARS, "search": MAX_SEARCH_ANSWER_CHARS, "long_reply": LONG_FINAL_ANSWER_CHARS}, "chat": chat, "runs": runs, "lines": list(line_ids)}  # fmt: skip
     PAGE.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     PAGE.write_text(TEMPLATE.read_text().replace("/*DATA*/", base64.b64encode(gzip.compress(payload.encode(), 9)).decode()))

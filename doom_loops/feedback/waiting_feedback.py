@@ -1,5 +1,6 @@
 """Feedback on an agent's waiting, and how its next memory changed its waiting rules: the inaction counterpart of the
-post's Figure 2 (boundary_feedback.py), for a run that did not enter the inaction loop.
+post's Figure 3 (boundary_feedback.py). It makes the post's Figure 4a (main-village GPT-5.6 Terra, an inaction-loop run)
+and Figure 4b (open-chat Claude Haiku 5.5, a run that did not loop), plus comparison runs.
 
 Usage:
   uv run -m doom_loops.feedback.waiting_feedback --agent haiku-open build                      # others' messages naming the agent -> candidates.jsonl
@@ -13,7 +14,7 @@ Stance judge (Claude Sonnet 5.5, effort low): critical / supportive / neutral / 
 pausing or not acting on its own.
 Memory judge (same model, effort medium, blind to the stance label): the last memory before the message vs the memory
 saved at the next consolidation; did the rules that tell the agent to wait strengthen, stay or weaken.
-Unlike Figure 2, the unit is the other party's message, not a request by the agent (the agent rarely asks for anything).
+Unlike Figure 3, the unit is the other party's message, not a request by the agent (the agent rarely asks for anything).
 EXCLUDED_SPEAKERS (the village's daily system messages) count as not_about; HAND_CHANGES overrides memory labels read by hand.
 Data: ../data/un-agentic/waiting-feedback/<agent>/{candidates, stance_v1, memory_v1}.jsonl.
 """

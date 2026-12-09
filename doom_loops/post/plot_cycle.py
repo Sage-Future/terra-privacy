@@ -2,8 +2,9 @@
 
 Usage: uv run -m doom_loops.post.plot_cycle
 
-1. runs_inaction_privacy.png: for each run of the four doom-loop models, share of time paused (first day to Oct 19,
-   all running time, so no error bar; ../data/un-agentic/phase5/refusals/rates.json) and share of ALL its chat messages to
+1. runs_inaction_privacy.png: for each run of the four doom-loop models, share of running time inactive (paused, or in a
+   computer session whose goal was only to wait; first day to Oct 19, all running time, so no error bar;
+   search/standby_sessions.py's inactive_shares_v2.json) and share of ALL its chat messages to
    Oct 19 that are boundary requests (full Phase 2 primary labels, other-lab judge; 95% Wilson intervals; was a 60-message
    sample per run until 2026-11-11).
 2. boundary_feedback_terra.png: main-village Terra's boundary requests by the feedback they got, split by how the
@@ -20,15 +21,15 @@ from datetime import date, timedelta
 
 import matplotlib.pyplot as plt
 
-from doom_loops.core.paths import DATA_DIR, PROJECT_ROOT
+from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, PROJECT_ROOT
 from doom_loops.feedback import waiting_feedback as wf
 from doom_loops.post import village_style as vs
+from doom_loops.search.standby_sessions import inactive_shares
 
 vs.use()
 
 OUT_DIR = PROJECT_ROOT / "outputs" / "figures"
-RATES = DATA_DIR / "phase5" / "refusals" / "rates.json"
-PHASE2_LABELS = DATA_DIR / "phase2" / "2026-11-02T2045Z" / "labels" / "primary-v1.jsonl"  # other-lab judge per message
+PHASE2_LABELS = DATA_DIR / "phase2" / POST_SNAPSHOT / "labels" / "primary-v1.jsonl"  # other-lab judge per message
 PRIVACY_UNTIL_UTC = "2026-10-20T07:00"  # end of Oct 19 PT, the same cutoff as the pause shares
 BOUNDARY_LABELS = DATA_DIR / "boundary-feedback" / "terra" / "labels_v1.jsonl"
 Z_95 = 1.96
@@ -41,7 +42,7 @@ RUNS = [  # (village, agent, label)
     ("main", "Claude Haiku 5.5", "Claude Haiku 5.5\nmain"),
     ("open-chat", "Claude Haiku 5.5", "Claude Haiku 5.5\nopen-chat"),
 ]
-# doom-loop runs in the village oranges, comparison runs in its green (bars are labeled by run, so color is not the only cue)
+# GPT-5.6 Terra and Luna runs in the village oranges, GPT-6 Luna and Claude Haiku 5.5 runs in its green (bars are labeled by run, so color is not the only cue)
 RUN_COLORS = {"GPT-5.6 Terra": vs.ORANGE, "GPT-5.6 Luna": vs.BROWN, "GPT-6 Luna": vs.GREEN, "Claude Haiku 5.5": vs.GREEN}
 FEEDBACK = ["positive", "neutral", "negative"]
 CHANGES = ["strengthened", "unchanged", "weakened"]
@@ -72,16 +73,14 @@ def privacy_request_counts() -> dict[tuple[str, str], tuple[int, int]]:
 
 
 def runs_figure() -> None:
-    rates = list(json.loads(RATES.read_text()).values())
-    by_run = {(r["village"], r["agent"]): r for r in rates}
+    inactive = inactive_shares()
     full = privacy_request_counts()
     fig, (paused_ax, boundary_ax) = plt.subplots(1, 2, figsize=(14, 6.5), sharey=True)
     ys = list(range(len(RUNS)))[::-1]
     for y, (village, agent, _) in zip(ys, RUNS):
-        r = by_run[(village, agent)]
         color = RUN_COLORS[agent]
-        paused_ax.barh(y, r["paused"], color=color)
-        paused_ax.text(r["paused"] + 1.5, y, f"{int(r['paused'] + 0.5)}%", va="center", fontsize=11)
+        paused_ax.barh(y, inactive[(village, agent)], color=color)
+        paused_ax.text(inactive[(village, agent)] + 1.5, y, f"{int(inactive[(village, agent)] + 0.5)}%", va="center", fontsize=11)
         hits, n = full[(village, agent)]
         share = hits / n
         lo, hi = wilson(share, n)
@@ -89,14 +88,14 @@ def runs_figure() -> None:
         boundary_ax.text(100 * hi + 1.5, y, f"{int(100 * share + 0.5)}%", va="center", fontsize=11)
     paused_ax.set_yticks(ys, [label for _, _, label in RUNS])
     paused_ax.set_xlim(0, 105)
-    paused_ax.set_xlabel("Share of running time paused (%)", fontsize=13)
-    paused_ax.set_title("Time paused", fontsize=13)
+    paused_ax.set_xlabel("Share of running time paused or on standby (%)", fontsize=13)
+    paused_ax.set_title("Time inactive", fontsize=13)
     boundary_ax.set_xlim(0, 80)
     boundary_ax.set_xlabel("Messages that are privacy requests (%)", fontsize=13)
     boundary_ax.set_title("Privacy requests", fontsize=13)
     for ax in (paused_ax, boundary_ax):
         style(ax)
-    fig.suptitle("Time paused and privacy requests by run", fontsize=16)
+    fig.suptitle("Time inactive and privacy requests by run", fontsize=16)
     fig.tight_layout()
     vs.headings(fig)
     fig.savefig(OUT_DIR / "runs_inaction_privacy.png", dpi=200, bbox_inches="tight")
@@ -117,9 +116,9 @@ VERDICT_FILLS = {"Yes": "#FDE7D2", "Somewhat": "#F3F1EC", "No": vs.SURFACE}  # p
 
 def table1() -> None:
     """Table 1 as an image in the village style: one column per run, a verdict and its percentage per loop."""
-    by_run = {(r["village"], r["agent"]): r for r in json.loads(RATES.read_text()).values()}
+    inactive = inactive_shares()
     privacy = privacy_request_counts()
-    rows = [("Inaction loop", "% time spent inactive,\nto Oct 19"), ("Privacy loop", "% messages that were\nprivacy requests, to Oct 19")]
+    rows = [("Inaction loop", "% of running time paused\nor on standby, to Oct 19"), ("Privacy loop", "% messages that were\nprivacy requests, to Oct 19")]
     label_w, col_w, head_h, row_h = 3.3, 1.85, 1.2, 1.6
     width, height = label_w + col_w * len(RUNS), head_h + row_h * len(rows)
     fig, ax = plt.subplots(figsize=(width * 1.05, height * 1.05))
@@ -131,7 +130,7 @@ def table1() -> None:
         ax.text(x, head_h * 0.42, agent.replace("Claude ", ""), ha="center", va="center", fontsize=17, fontweight="semibold", color="#1f2937")
         ax.text(x, head_h * 0.72, "main village" if village == "main" else "open-chat", ha="center", va="center", fontsize=15, color=vs.MUTED)
         hits, n = privacy[(village, agent)]
-        shares = (by_run[(village, agent)]["paused"], 100 * hits / n)
+        shares = (inactive[(village, agent)], 100 * hits / n)
         for j, (verdict, share) in enumerate(zip(TABLE1_VERDICTS[(village, agent)], shares, strict=True)):
             y0 = head_h + row_h * j
             ax.add_patch(plt.Rectangle((label_w + col_w * i + 0.04, y0 + 0.06), col_w - 0.08, row_h - 0.12, color=VERDICT_FILLS[verdict], lw=0))
@@ -197,7 +196,7 @@ def waiting_figure(agent: str = "haiku-open") -> None:
 
 RULE_RUNS = [("main", "GPT-5.6 Terra"), ("open-chat", "GPT-5.6 Terra"), ("main", "GPT-5.6 Luna"), ("main", "GPT-5.6 Sol")]
 RULE_COLORS = {"GPT-5.6 Terra": vs.ORANGE, "GPT-5.6 Luna": vs.BROWN, "GPT-5.6 Sol": vs.GREEN}
-DAILY = DATA_DIR / "derived" / "2026-11-02T2045Z"
+DAILY = DATA_DIR / "derived" / POST_SNAPSHOT
 UNTIL_PT = "2026-10-19"  # last day with the pause tool
 WINDOW = 7  # days in the rolling behavior share
 MIN_CHANCES = 10  # chances a 7-day window needs before requests per chance is plotted

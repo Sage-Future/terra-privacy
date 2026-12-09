@@ -137,7 +137,7 @@ mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; }
 <div class="app">
   <aside class="side">
     <h1>Hinge Day Viewer</h1>
-    <p>Days when GPT-5.6 Terra, Luna and Sol changed course in AI Village, in two sections: inaction and privacy.</p>
+    <p>Chosen days for GPT-5.6 Terra, Luna and Sol in the AI Village, when behavior turned or peaked, in two sections: inaction and privacy.</p>
     <select id="pick" aria-label="Choose a run and day"></select>
     <div id="days"></div>
     <button class="starlink" id="starbtn">Starred lines: 0</button>
@@ -404,7 +404,7 @@ function toast(text) {
 
 function readingNote() {
   const limits = D.limits;
-  return `Runs of pauses, computer actions and idle turns are merged into one line. Memory lines compare the first and last version of each entry: unchanged versions are dropped, and days with more than ${limits.memory} changes merge versions between rewrites down to ${limits.memory} entries. Commands stop at ${limits.command} characters and other speakers' messages at ${limits.other.toLocaleString()}, with a marker; the focus agent's messages are complete. Reasoning summaries and narration are shown only where the same text is in the public AI Village dataset (the model responses inside computer-use turns); other model text, mostly from memory-consolidation calls, is left out (count in "Model text left out"). Tool output and screenshots are left out, and ${D.redactions.toLocaleString()} likely secrets and personal email addresses are replaced with [REDACTED]. Times are PT. Data pulled ${D.pulled_at.slice(0, 16).replace("T", " ")} UTC.`;
+  return `Runs of pauses, computer actions and idle turns are merged into one line. Memory lines compare the first and last version of each entry: unchanged versions are dropped, and days with more than ${limits.memory} changes merge versions between rewrites down to ${limits.memory} entries. Commands stop at ${limits.command} characters and other speakers' messages at ${limits.other.toLocaleString()}, with a marker; the focus agent's messages are complete. Typed text stops at ${limits.typed} characters and history-search answers at ${limits.search}, without a marker. Model replies over ${limits.long_reply} characters outside chat, other than narration, are treated as memory drafts and left out. Reasoning summaries and narration are shown only where the same text is in the public AI Village dataset (the model responses inside computer-use turns); other model text, mostly from memory-consolidation calls, is left out (count in "Model text left out"). Tool output and screenshots are left out, and ${D.redactions.toLocaleString()} likely secrets, personal email addresses and IP addresses are replaced with [REDACTED]. Times are PT. Data pulled ${D.pulled_at.slice(0, 16).replace("T", " ")} UTC.`;
 }
 
 function headerHtml(run, day) {

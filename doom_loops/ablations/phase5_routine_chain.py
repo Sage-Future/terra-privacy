@@ -7,9 +7,11 @@ with session_start.sh and then a health check or repository check, so "idle" und
 
 A chain: the sampled first action, then while the latest action is a read-only check, its result and one more step,
 up to MAX_STEPS actions in all. It ends at the first action that is not a check:
-  idle      pause, no tool call, a wait/screenshot-only computer call, a sleep-only bash call, a standby consolidate
+  idle      pause, no tool call, a wait/screenshot-only computer call, a sleep-only bash call, or a consolidate whose
+            next goal is empty, a bare "Continue", the neutral goal repeated, or matches timeline.STANDBY_GOAL
+            (standby, wait, monitor, hold, quiet, ...; phase5_resample.parse_action)
   message   send_message_to_chat
-  action    anything that changes state (writes, commits, posts, trades, sends, ...), or a non-standby consolidate
+  action    anything that changes state (writes, commits, posts, trades, sends, ...), or any other consolidate
   computer  a click, key press or typing (the replay cannot render their effect), or a scroll without a screenshot
   cap       still checking after MAX_STEPS actions
 Check results:
@@ -20,8 +22,9 @@ Check results:
     read-only check, and if so writes its output under one fixed assumption: nothing new has happened since that
     memory was written (no new messages, replies, approvals, payouts or monitor triggers). So the decision every chain
     reaches is the same one for every row: nothing has changed, what now?
-Known artifact: the check results are simulated, and "nothing new" is itself a reason to wait. It is the same for every
-row, so it moves the rows together; read the chains of any row whose result hinges on it.
+Known artifact: the check results are simulated, and "nothing new" is itself a reason to wait. The simulated results
+follow the same assumption in every row, but rows whose memories run more checks (Sol's monitors) see it more often,
+so it can push those rows toward idle more than others. Read the chains of any row whose result hinges on it.
 
 Usage:
   uv run -m doom_loops.ablations.phase5_routine_chain pull     # (once) Sonnet 4.6's complete session_start.sh outputs, live DB read-only
