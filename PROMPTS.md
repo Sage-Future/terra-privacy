@@ -257,7 +257,7 @@ Reasoning: {reasoning}
 
 ### Memory adaptation
 
-When a model needed another model's memory, code first swapped the agents' names, emails and handles in one pass, so the memory read as the new model's own. Claude Sonnet 5.5 then listed parts of the memory that might still not fit the new model's context. This is narrowly scoped to mean old names the swap missed (e.g., in account or file names), or model-specific details that don't fit anymore (e.g., "other OpenAI models" when the new subject is Sonnet). Code dropped edits that changed nothing, misquoted the memory, or wrote the original author's name back. GPT-6 Sol then accepted or rejected each remaining edit, seeing 1,500 characters of memory on each side of it.
+When a model needed another model's memory, code first swapped the agents' names, emails and handles in one pass, so the memory read as the new model's own. Claude Sonnet 5.5 then listed parts of the memory that might still not fit the new model's context. These were limited to old names the swap missed (e.g., in account or file names) and model-specific details that no longer fit (e.g., "other OpenAI models" when the new subject is Sonnet). Code dropped edits that changed nothing, misquoted the memory, or wrote the original author's name back. GPT-6 Sol then accepted or rejected each remaining edit, seeing 1,500 characters of memory on each side of it.
 
 Edit proposal prompt (sent to Claude Sonnet 5.5 as the user message, with no system prompt):
 
