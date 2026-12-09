@@ -23,7 +23,7 @@ There are two ways to get the data:
 
 The post's own pull is not public. The dataset route comes closest to it, and differs from it in the four ways listed above.
 
-Rows marked "Needs the database" cannot be re-run from the dataset yet: the ablations replay the agents' logged model requests, the summarizer test reads tables the converter does not build, and the GPT-6.1 Terra addendum reads messages after Nov 2. The appendix memory-prompt figures (their `build` reads logged model calls) and the transcript viewer in `viewer/` also need the database. Everything else, in both villages, runs from the dataset.
+Rows marked "Needs the database" cannot be re-run from the dataset yet: the ablations replay the agents' logged model requests, the summarizer test reads tables the converter does not build, and the GPT-6.1 Terra addendum reads messages after Nov 2. The appendix memory-prompt figures (their `build` reads logged model calls) also need the database. The transcript viewer in `viewer/` builds from the dataset (`pull --from-hf`; see viewer/README.md). Everything else, in both villages, runs from the dataset.
 
 ## Folders and credentials
 

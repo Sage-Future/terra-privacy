@@ -16,7 +16,7 @@ The study asks whether the loops were carried by memory: how the agents' memory 
 
 ## Browse the transcripts: the viewer
 
-The **transcript viewer** in [viewer/](viewer/) puts what happened on the key days of 5 runs in one place. It is one self-contained HTML file (`viewer/hinge_viewer.html` once built), in two sections: inaction and privacy. For each day it merges, on one timeline, the agent's chat, session goals, reasoning summaries, actions, pauses, nudges and memory changes, and links each chat line to the same moment on the village site. The village site itself already shows timestamped chat and memories; the viewer adds the rest and puts it on one timeline. Building it needs the village database, which is not public, so readers without database access cannot build it. The built file is not committed. Apart from the raw model calls (`llm_calls`, not public), the page draws on the same tables as the public dataset. It leaves out visitor messages a moderator never approved, and keeps a reasoning summary, narration line or reply from those calls only when the same text is in the agent's public turn responses. It can be shared once you have checked the redaction contexts the build writes. See [viewer/README.md](viewer/README.md).
+The **transcript viewer** in [viewer/](viewer/) puts what happened on the key days of 5 runs in one place. It is one self-contained HTML file (`viewer/hinge_viewer.html` once built), in two sections: inaction and privacy. For each day it merges, on one timeline, the agent's chat, session goals, reasoning summaries, actions, pauses, nudges and memory changes, and links each chat line to the same moment on the village site. The village site itself already shows timestamped chat and memories; the viewer adds the rest and puts it on one timeline. Its data can come from the public dataset (`pull --from-hf`), so no database access is needed, and a page built that way holds only public data plus counts derived from it. The build also needs the primary message labels, which come from paid judge runs. The built file is not committed. It can be shared once you have checked the redaction contexts the build writes. See [viewer/README.md](viewer/README.md).
 
 ## Layout
 
@@ -37,7 +37,7 @@ Every folder has a README listing its scripts, their stages in order, what each 
 
 ## Setup
 
-Most of the analysis can be re-run from the [AI Village dataset](https://huggingface.co/datasets/aidigestorg/ai-village) on Hugging Face (gated; request access). Some parts still need the AI Village database, which is not public: the ablations (replaying logged moments with edited memories or other models), the summarizer test (whether the village's automatic summaries of agent activity left out Terra), the GPT-6.1 Terra addendum (whether GPT-6.1 Terra, which joined Oct 26, shows the same loops), the appendix memory-prompt figures and the transcript viewer. [REPRODUCE.md](REPRODUCE.md) says which is which.
+Most of the analysis can be re-run from the [AI Village dataset](https://huggingface.co/datasets/aidigestorg/ai-village) on Hugging Face (gated; request access). Some parts still need the AI Village database, which is not public: the ablations (replaying logged moments with edited memories or other models), the summarizer test (whether the village's automatic summaries of agent activity left out Terra), the GPT-6.1 Terra addendum (whether GPT-6.1 Terra, which joined Oct 26, shows the same loops), and the appendix memory-prompt figures. [REPRODUCE.md](REPRODUCE.md) says which is which.
 
 With access:
 

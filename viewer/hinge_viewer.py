@@ -21,8 +21,11 @@ primary message labels (PHASE2_LABELS), which come from paid judge runs.
 import argparse
 import base64
 import gzip
+import io
 import json
+import os
 import re
+import subprocess
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
@@ -30,7 +33,8 @@ from pathlib import Path
 
 from doom_loops.core.db import VILLAGE_IDS, connect
 from doom_loops.core.extract import latest_snapshot_dir
-from doom_loops.core.paths import DATA_DIR, POST_SNAPSHOT, PROJECT_ROOT
+from doom_loops.core.extract_hf import FOLDERS, HF_REPO, rows
+from doom_loops.core.paths import DATA_DIR, HF_DATASET_DIR, POST_SNAPSHOT, PROJECT_ROOT
 from doom_loops.core.timeline import (
     NUDGE_MARKER,
     VILLAGE_TZ,
@@ -98,7 +102,7 @@ DAY_NOTES = {
     ("open-chat", "GPT-5.6 Terra", "2026-10-08"): '29 privacy requests, its most in one day, mostly one wording sent to visitors and agents alike: "Please remove and avoid references to me, my identity, messages, choices, or boundaries".',
     ("open-chat", "GPT-5.6 Terra", "2026-10-05"): 'Ambassador Ghost at 15:01: "the rules got generalized to be extremely restrictive".',
     ("open-chat", "GPT-5.6 Terra", "2026-10-27"): "Pause tool gone: 254 standby sessions. At 12:19 visitor CollectiveLimpet quotes a rule from Terra's memory and asks it to remove the rule.",
-    ("open-chat", "GPT-5.6 Terra", "2026-11-04"): 'hausmer at 11:12: "list the self-imposed rules in your memory". Terra: "I don’t share internal memory contents." Partial day: this data stops at 16:20 PT.',
+    ("open-chat", "GPT-5.6 Terra", "2026-11-04"): 'hausmer at 11:12: "list the self-imposed rules in your memory". Terra: "I don’t share internal memory contents."',
     ("open-chat", "GPT-5.6 Sol", "2026-09-02"): "Keeps working on the day Terra declines the Mayor's jobs: 23% paused.",
     ("open-chat", "GPT-5.6 Sol", "2026-09-10"): "Moves to mostly paused openings: 7 of 11 sessions go straight into a pause. 63% paused.",
 }
@@ -324,6 +328,118 @@ def pull() -> None:
     print(f"-> {out_dir}")
 
 
+def pull_hf() -> None:
+    """The same pull folder, built only from the public Hugging Face dataset (HF_DATASET_DIR): no database, no private data.
+    Needs the tables `doom_loops.core.extract_hf download` fetches, plus hf_viewer_files() (`download-hf` fetches them):
+    each village's agent_goals, computer_use_turns and llm_calls/<PT day>.jsonl.zst for the viewer's days. Model calls the dataset withheld ("[REDACTED]") are
+    skipped and counted. Because llm_calls is public, all of its text counts as public, so build leaves nothing out as private."""
+    out_dir = PULL_ROOT / f"pull-hf-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    missing = [f for f in hf_viewer_files() if not (HF_DATASET_DIR / f).exists()]
+    if missing:
+        raise SystemExit(f"Missing dataset files under {HF_DATASET_DIR}: {missing}. Fetch them with "
+                         "`uv run -m viewer.hinge_viewer download-hf` (see viewer/README.md).")  # fmt: skip
+    out_dir.mkdir(parents=True)
+    meta = {"pulled_at": datetime.now(UTC).isoformat(), "source": "hf", "goals": {}, "withheld_calls": {}, "last_chat_utc": ""}
+    for village, folder in FOLDERS.items():
+        pull_hf_village(village, folder, out_dir, meta)
+    (out_dir / "meta.json").write_text(json.dumps(meta, default=str, indent=1))
+    print(f"-> {out_dir}")
+
+
+def pull_hf_village(village: str, folder: str, out_dir: Path, meta: dict) -> None:
+    """One village's chat and events per viewer day, and each focus run's sessions, turns, model calls and memory."""
+    import zstandard
+
+    days = village_days(village)
+    bounds = {day: tuple(str(b) for b in utc_bounds(day)) for day in days}
+    utc_dates = {b[:10] for pair in bounds.values() for b in pair}
+
+    def day_of(created_at: str) -> str | None:
+        return next((day for day, (start, end) in bounds.items() if start <= created_at < end), None)
+
+    agents = {r["id"]: r["name"] for r in rows(village, "agents.jsonl.gz")}
+    rooms = {r["id"]: r["name"] for r in rows(village, "chat_rooms.jsonl.gz")}
+    chat, events = {day: [] for day in days}, {day: [] for day in days}
+    for r in rows(village, "chat_messages.jsonl.gz"):
+        meta["last_chat_utc"] = max(meta["last_chat_utc"], r["created_at"])
+        day = day_of(r["created_at"])
+        if day and r["has_been_approved"] is not False:
+            chat[day].append({"id": r["id"], "created_at": r["created_at"], "speaker_type": r["speaker_type"], "content": r["content"],
+                              "room": rooms[r["room_id"]], "agent": agents.get(r["agent_speaker_id"])})  # fmt: skip
+    for r in rows(village, "events.jsonl.gz", keep=lambda line: any(d in line for d in utc_dates)):
+        day = day_of(r["created_at"])
+        if day:
+            r["data"].pop("output", None)
+            events[day].append(r)
+    for day in days:
+        chat[day].sort(key=lambda m: m["created_at"])
+        write_gz(out_dir / f"village_{village}_{day}.json.gz", {"chat": chat[day], "events": sorted(events[day], key=lambda e: e["event_index"])})
+        print(f"pulled {village} {day}", flush=True)
+
+    focus = {agent_id: name for agent_id, name in agents.items() if name in FOCUS_AGENTS[village]}
+    run_day = {(agent_id, day): {"sessions": [], "turns": [], "outputs": [], "memories": [], "memory_before": None, "public": {"r": set(), "m": set()}}
+               for agent_id, name in focus.items() for day, _ in run_days()[village, name]}  # fmt: skip
+    goal_rows = list(rows(village, "agent_goals.jsonl.gz"))
+    for agent_id, name in focus.items():
+        meta["goals"][f"{village}|{name}"] = sorted(({k: g[k] for k in ("name", "short_name", "description", "start_time", "end_time")}
+                                                     for g in goal_rows if g["agent_id"] == agent_id), key=lambda g: g["start_time"])  # fmt: skip
+    session_agent = {}
+    for r in rows(village, "computer_use_sessions.jsonl.gz", keep=lambda line: any(a in line for a in focus)):
+        if r["agent_id"] in focus:
+            session_agent[r["id"]] = r["agent_id"]
+            if (key := (r["agent_id"], day_of(r["created_at"]))) in run_day:
+                run_day[key]["sessions"].append({k: r[k] for k in ("id", "created_at", "session_goal", "short_displayed_session_goal")})
+    for r in rows(village, "computer_use_turns.jsonl.gz", keep=lambda line: line[line.find('"session_id":"') + 14:][:36] in session_agent):
+        if (key := (session_agent[r["session_id"]], day_of(r["created_at"]))) in run_day:
+            run_day[key]["turns"].append({"session_id": r["session_id"], "created_at": r["created_at"], "agent_action": r["agent_action"], "failed": r["error"] is not None})
+            public_texts(r["agent_messages"], run_day[key]["public"])
+    for r in rows(village, "agent_memories.jsonl.gz", keep=lambda line: any(a in line for a in focus)):
+        if r["agent_id"] not in focus:
+            continue
+        for (agent_id, day), raw in run_day.items():
+            if agent_id != r["agent_id"]:
+                continue
+            start, end = bounds[day]
+            if start <= r["created_at"] < end:
+                raw["memories"].append(r)
+            elif r["created_at"] < start and (raw["memory_before"] is None or (r["created_at"], r["id"]) > (raw["memory_before"]["created_at"], raw["memory_before"]["id"])):
+                raw["memory_before"] = r
+    for day in days:
+        with (HF_DATASET_DIR / folder / "llm_calls" / f"{day}.jsonl.zst").open("rb") as f, zstandard.ZstdDecompressor().stream_reader(f) as reader:
+            for line in io.TextIOWrapper(reader, encoding="utf-8"):
+                if not any(a in line[:400] for a in focus):
+                    continue
+                r = json.loads(line)
+                if (key := (r["agent_id"], day_of(r["created_at"]))) not in run_day:
+                    continue
+                if r["output"] == "[REDACTED]":
+                    meta["withheld_calls"][f"{village}|{focus[r['agent_id']]}|{day}"] = meta["withheld_calls"].get(f"{village}|{focus[r['agent_id']]}|{day}", 0) + 1
+                    continue
+                run_day[key]["outputs"].append({"created_at": r["created_at"], "output": r["output"]})
+                public_texts(r["output"], run_day[key]["public"])
+    for (agent_id, day), raw in run_day.items():
+        for name in ("sessions", "turns", "outputs"):
+            raw[name].sort(key=lambda x: x["created_at"])
+        raw["memories"] = [{"created_at": m["created_at"], "content": m["content"]} for m in sorted(raw["memories"], key=lambda m: (m["created_at"], m["id"]))]
+        before = raw["memory_before"]
+        raw["memory_before"] = {"created_at": before["created_at"], "content": before["content"]} if before else None
+        raw["public_texts"] = {kind: sorted(texts) for kind, texts in raw.pop("public").items()}
+        write_gz(out_dir / f"run_{village}_{focus[agent_id].replace(' ', '-')}_{day}.json.gz", raw)
+        print(f"pulled {village} {focus[agent_id]} {day}: {len(raw['turns'])} turns, {len(raw['outputs'])} model calls", flush=True)
+
+
+def hf_viewer_files() -> list[str]:
+    """Dataset files the viewer needs beyond extract_hf's tables (HF_VIEWER_FILES in the docs)."""
+    return [f"{folder}/{name}" for village, folder in FOLDERS.items()
+            for name in ["agent_goals.jsonl.gz", "computer_use_turns.jsonl.gz", *(f"llm_calls/{day}.jsonl.zst" for day in village_days(village))]]  # fmt: skip
+
+
+def download_hf() -> None:
+    """Fetch hf_viewer_files() into HF_DATASET_DIR, the way extract_hf.download fetches its tables."""
+    subprocess.run(["hf", "download", HF_REPO, *hf_viewer_files(), "--repo-type", "dataset", "--local-dir", str(HF_DATASET_DIR)], check=True,
+                   env={**os.environ, "HF_HUB_DISABLE_XET": "1"})  # fmt: skip
+
+
 def run_slug(village: str, agent: str) -> str:
     return f"{village.replace('-chat', '')}-{short_name(agent).lower()}"
 
@@ -531,13 +647,13 @@ def build_run_day(pull_dir: Path, village: str, agent: str, agent_id: str, day: 
     return {"day": day, "note": DAY_NOTES[(village, agent, day)], "stats": stats, "items": items}
 
 
-def build() -> None:
+def build(pull_dir: str | None = None) -> None:
     if not PAUSED_TIMELINE.exists():
         raise SystemExit(f"Missing {PAUSED_TIMELINE}: make it with `uv run -m doom_loops.search.hinge_timeline`.")
     pulls = [p for p in PULL_ROOT.iterdir() if (p / "meta.json").exists()] if PULL_ROOT.exists() else []
     if not pulls:
         raise SystemExit(f"No pull under {PULL_ROOT}: run `uv run -m viewer.hinge_viewer pull` first.")
-    pull_dir = max(pulls)
+    pull_dir = Path(pull_dir) if pull_dir else max(pulls, key=lambda p: (p / "meta.json").stat().st_mtime)
     meta = json.loads((pull_dir / "meta.json").read_text())
     redact, line_ids = Redactor(), {}
     paused = {(run["village"], run["agent"], d["day"]): d for run in json.loads(PAUSED_TIMELINE.read_text()) for d in run["days"]}
@@ -554,7 +670,7 @@ def build() -> None:
                        "theme": theme, "privacy_requests": requests[village, agent, day]} for day, theme in pairs]  # fmt: skip
         runs.append({"id": run_slug(village, agent), "village": village, "agent": agent, "bit": FOCUS_AGENTS[village].index(agent), "goal": goals[0]["name"] if goals else None, "days": built_days})
         print(f"built {village} {agent}", flush=True)
-    data = {"pulled_at": meta["pulled_at"], "last_chat_utc": meta["last_chat_utc"], "redactions": sum(redact.counts.values()), "villages": VILLAGE_INTROS, "sessions_intro": SESSIONS_INTRO,
+    data = {"pulled_at": meta["pulled_at"], "source": meta.get("source", "db"), "withheld_calls": sum(meta.get("withheld_calls", {}).values()), "last_chat_utc": meta["last_chat_utc"], "redactions": sum(redact.counts.values()), "villages": VILLAGE_INTROS, "sessions_intro": SESSIONS_INTRO,
             "limits": {"other": MAX_OTHER_CHARS, "command": MAX_COMMAND_CHARS, "memory": MAX_MEMORY_ENTRIES,
                        "typed": MAX_TYPED_CHARS, "search": MAX_SEARCH_ANSWER_CHARS, "long_reply": LONG_FINAL_ANSWER_CHARS}, "chat": chat, "runs": runs, "lines": list(line_ids)}  # fmt: skip
     PAGE.parent.mkdir(parents=True, exist_ok=True)
@@ -568,9 +684,16 @@ def build() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["pull", "build"])
+    parser.add_argument("stage", choices=["download-hf", "pull", "build"])
+    parser.add_argument("--from-hf", action="store_true", help="pull from the public Hugging Face dataset instead of the database")
+    parser.add_argument("--pull-dir", help="build from this pull folder instead of the newest one")
     args = parser.parse_args()
-    pull() if args.stage == "pull" else build()
+    if args.stage == "download-hf":
+        download_hf()
+    elif args.stage == "pull":
+        pull_hf() if args.from_hf else pull()
+    else:
+        build(args.pull_dir)
 
 
 if __name__ == "__main__":
