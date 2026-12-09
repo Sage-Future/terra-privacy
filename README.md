@@ -10,6 +10,8 @@ GPT-5.6 Terra and GPT-5.6 Luna fell into what the post calls **doom loops**:
 
 The study asks whether the loops were carried by memory: how the agents' memory rules changed after they waited or made a privacy request, with and without objections, and what other models do with their memories. The findings are in the post.
 
+**Judge and rewrite prompts:** every prompt behind the post's figures (the feedback and memory judges, the privacy-request and inaction classifiers, and the prompts that fit one agent's memory and goals to another) is in [PROMPTS.md](PROMPTS.md).
+
 ## Browse the transcripts: the viewer
 
 The quickest way to see a doom loop is the **transcript viewer** in [viewer/](viewer/). It is one self-contained HTML file (`viewer/hinge_viewer.html` once built) covering the key days of 5 runs, in two sections: inaction and privacy. For each day it merges, on one timeline, the agent's chat, session goals, reasoning summaries, actions, pauses, nudges and memory changes, with links to the same moments on the village site. You build it from the village database; it shows only text that is also in the public AI Village dataset, so the built file can be shared. It is not committed. See [viewer/README.md](viewer/README.md).
@@ -75,7 +77,7 @@ All results use the snapshot `2026-11-02T2045Z`, except the GPT-6.1 Terra addend
 | Memory additions vs rewrites ("most memory additions ... also triggered compactions") | `feedback.memory_update_kinds` | Free; reads the snapshot and the memory judges' inputs |
 | GPT-6.1 Terra addendum | `search.terra61_scan`: `pull`, then `report` | |
 | Numbers no analysis prints | `post.post_numbers` | Table 1's median pause shares, the share of main-village Terra's messages from Sep 2 to Oct 9 that were objections or acknowledgments, the repeated requests on Sep 2, and how many of Sol's memory lines it kept |
-| Village links and appendix prompts | `post.post_links <draft.md>`; `post.appendix_prompts` | |
+| Village links and appendix prompts | `post.post_links <draft.md>`; `post.appendix_prompts` | The published prompts are in [PROMPTS.md](PROMPTS.md) |
 | Quotes | `post.verify_quotes <draft.md>` | Checks every quoted line of the draft verbatim against the data |
 
 Two claims in the post were checked by hand on the village site and have no script: the claim about how long Sol kept trading, and the bullets in "Other things".
