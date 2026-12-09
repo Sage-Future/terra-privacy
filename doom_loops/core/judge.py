@@ -30,21 +30,24 @@ import attrs
 import openai
 from dotenv import dotenv_values
 
-from doom_loops.core.paths import PROJECT_ROOT
+from doom_loops.core.paths import AGENT_VILLAGE_DIR, SETTINGS, SETTINGS_PATH
 from doom_loops.labels.judge_prompts import render_item, schema_for, system_prompt
 from doom_loops.labels.phase2_items import PHASE2_DIR
 
-ENV_PATH = PROJECT_ROOT.parent / "agent-village" / ".env.local"  # .env was removed by 2026-12-01; user approved .env.local then
+FALLBACK_ENV_PATH = AGENT_VILLAGE_DIR / ".env.local"  # the older layout: keys in a sibling agent-village checkout
+KEY_NAMES = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")
 ANTHROPIC_BASE_URL = "https://api.anthropic.com"
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 
 
 def api_keys() -> dict[str, str]:
-    """API keys from ENV_PATH only. Shell variables are ignored on purpose: a shell may export other keys
-    (or an ANTHROPIC_BASE_URL) that load_dotenv() would not override."""
-    keys = dotenv_values(ENV_PATH)
-    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
-        assert keys.get(name), f"{name} missing from {ENV_PATH}"
+    """API keys from the repo's .env, or else from agent-village/.env.local. Shell variables are ignored on purpose:
+    a shell may export other keys (or an ANTHROPIC_BASE_URL) that load_dotenv() would not override."""
+    if all(SETTINGS.get(name) for name in KEY_NAMES):
+        return {name: SETTINGS[name] for name in KEY_NAMES}
+    keys = dotenv_values(FALLBACK_ENV_PATH)
+    for name in KEY_NAMES:
+        assert keys.get(name), f"{name} missing: set it in {SETTINGS_PATH} (or {FALLBACK_ENV_PATH})"
     return keys
 
 

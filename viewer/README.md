@@ -75,9 +75,9 @@ Run everything from the repo root. The viewer makes no LLM calls and costs nothi
 
 **Before you build**, you need:
 
-1. Database access. `doom_loops/core/db.py` reads the connection string from `../agent-village/.mcp.json`, or from the
-   `VILLAGE_DB_URI` environment variable if it is set. It connects read-only (`default_transaction_read_only = on`).
-2. A complete village snapshot under `../data/shared/village-db-snapshots/`. The build uses it only to look up agent
+1. Database access. `doom_loops/core/db.py` reads the connection string from `VILLAGE_DB_URI` in the repo's `.env`
+   (see REPRODUCE.md), else from that environment variable, else from `../agent-village/.mcp.json`. It connects read-only (`default_transaction_read_only = on`).
+2. A complete village snapshot under `<DATA_ROOT>/shared/village-db-snapshots/` (`data/` by default). The build uses it only to look up agent
    ids. If none exists, make one with `uv run -m doom_loops.core.extract`.
 3. The daily paused shares in `outputs/hinges/timeline.json`. If the file is missing, make it with
    `uv run -m doom_loops.search.hinge_timeline`. The build stops without it.

@@ -39,9 +39,9 @@ uv run -m doom_loops.core.<module> [<stage>] [--flags]
   - `DATA_DIR` = `../data/un-agentic/` (this study's outputs).
   - `VILLAGE_DB_SNAPSHOTS_DIR` = `../data/shared/village-db-snapshots/` (database pulls, shared with other analyses;
     read-only once written).
-- The database URI comes from `$VILLAGE_DB_URI`, or else from the `postgres` entry in `../agent-village/.mcp.json`.
+- The database URI comes from `VILLAGE_DB_URI` in the repo's `.env`, else `$VILLAGE_DB_URI`, else the `postgres` entry in `../agent-village/.mcp.json`.
   `db.connect()` sets every session read-only and adds a 10-minute statement timeout. The URI is never printed.
-- API keys come only from `../agent-village/.env.local` (`judge.api_keys()`). Shell variables are ignored on purpose,
+- API keys come only from the repo's `.env` (see REPRODUCE.md), or else `../agent-village/.env.local` (`judge.api_keys()`). Shell variables are ignored on purpose,
   because the shell may export other keys that `load_dotenv()` would not override. Both clients use an explicit base
   URL. A missing key fails an assertion before any call.
 

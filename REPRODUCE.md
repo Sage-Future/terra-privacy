@@ -4,13 +4,13 @@ How to re-run the analysis behind *Emergent doom loops in agents' memory in the 
 
 ## Folders and credentials
 
-Run `uv sync` first. The code expects this checkout to sit next to two folders:
-- `../data/`: everything the study reads and writes. `doom_loops/core/paths.py` is the only file that knows these paths.
-  - `../data/shared/village-db-snapshots/<UTC stamp>/<village>/` holds the snapshot of the village database.
-  - `../data/un-agentic/` holds every label, sample and cache.
-- `../agent-village/`: two credentials files.
-  - `.env.local` holds `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. Keys are read only from this file, never from the shell.
-  - `.mcp.json` holds the read-only database URI. Alternatively, set `VILLAGE_DB_URI`.
+Run `uv sync` first, then copy `.env.example` to `.env` in the repo root. It holds every setting; `.env` is gitignored.
+
+- `VILLAGE_DB_URI`: the read-only address of the village database. `core.extract` uses it to pull a snapshot; almost everything else reads the snapshot.
+- `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`: needed only for steps that call models. Keys are read from `.env`, never from shell variables.
+- `DATA_ROOT` (optional): where data goes, relative to the repo root; `data/` by default. Snapshots land in `<DATA_ROOT>/shared/village-db-snapshots/<UTC stamp>/<village>/`, and every label, sample and cache in `<DATA_ROOT>/un-agentic/`. Docstrings write these paths as `../data/...`; read that as your `DATA_ROOT`.
+
+`doom_loops/core/paths.py` is the only file that knows these locations.
 
 Run every script from the repo root as a module:
 

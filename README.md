@@ -40,7 +40,7 @@ Re-running the analysis needs read access to the AI Village database, which is n
 With access:
 
 1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync` in this folder.
-2. Place this folder next to a `data/` folder and an `agent-village/` folder that holds the API keys and the database address. [REPRODUCE.md](REPRODUCE.md) lists exactly what goes where.
+2. Copy `.env.example` to `.env` and fill in the database address and, for steps that call models, your Anthropic and OpenAI API keys. Data is written to `data/` inside this folder unless `.env` says otherwise.
 3. Run a script with `uv run -m doom_loops.<folder>.<script> <stage>`. Add `--dry-run` first to see how many calls it makes and what they cost.
 
 [REPRODUCE.md](REPRODUCE.md) gives the commands behind each table and figure in the post.

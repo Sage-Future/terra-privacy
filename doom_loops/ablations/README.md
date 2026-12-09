@@ -47,7 +47,7 @@ uv run -m doom_loops.ablations.<module> <stage> [--flags]
 - Outputs go to `../data/un-agentic/phase5/<experiment>/` (`phase5_resample.PHASE5_DIR`, built on
   `doom_loops.core.paths.DATA_DIR`). Text reports go to `outputs/<name>.txt`. Figures are drawn by
   `doom_loops.post.plot_ablations` into `outputs/figures/`.
-- API keys come from `../agent-village/.env.local` through `doom_loops.core.judge.anthropic_client()` and
+- API keys come from the repo's `.env` (see REPRODUCE.md), or else `../agent-village/.env.local` through `doom_loops.core.judge.anthropic_client()` and
   `openai_client()`. These clients pass the keys explicitly, so personal keys exported by the shell are not used.
 - `prepare`, `startup`, `outputs`, `pull` and `screens` stages read the live village database, read-only, through
   `doom_loops.core.db.connect`. They save what they read into the data folder, so later stages run offline.
@@ -341,7 +341,7 @@ Scripts that nothing imports any more (Pilot B, the early, mid-session and compa
 4. Every run appends one row per finished sample and skips finished keys `(call_id, condition, sample)` on restart, so
    it is safe to stop and resume. Never edit a samples file in place. Write a new versioned file or folder, as
    `inaction-v3/` did.
-5. Use the `.env.local` keys through `core.judge` only, and keep track of the day's total against the budget.
+5. Use the keys through `core.judge` only, and keep track of the day's total against the budget.
 
 ## Inconsistencies found while writing this
 

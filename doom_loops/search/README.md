@@ -23,7 +23,7 @@ The modules read from three places:
 - **Live DB**: the village Postgres, opened read-only through `doom_loops.core.db.connect()`. The results depend on the day you pull.
 - **Derived files**: label and table files that other areas write under `../data/un-agentic/` (`phase2/`, `phase34/`, `derived/`, `phase5/`).
 
-Text reports go to `outputs/` inside the repo. Data goes to `../data/un-agentic/` (`core.paths.DATA_DIR`). API keys come from `../agent-village/.env.local` through `core.judge.anthropic_client()` and `openai_client()`. Every paid stage takes `--dry-run`, which prints the call count, the token estimate and the dollar estimate without making any calls. Run it first.
+Text reports go to `outputs/` inside the repo. Data goes to `<DATA_ROOT>/un-agentic/` (`core.paths.DATA_DIR`; `../data/` on the author's machine). API keys come from the repo's `.env` (see REPRODUCE.md), or else `../agent-village/.env.local` through `core.judge.anthropic_client()` and `openai_client()`. Every paid stage takes `--dry-run`, which prints the call count, the token estimate and the dollar estimate without making any calls. Run it first.
 
 ## To find event X, use Y
 

@@ -64,7 +64,7 @@ the new ones.
 | `evidence_prompts.py` | The evidence audit's claims, neutral questions, the fixed mapping from answers to claims, prompts, schema and reviewer tools | none |
 | `evidence_audit.py` | Runs the two-stage evidence audit and writes its report | Anthropic API |
 
-API keys come only from `../agent-village/.env.local` (`core/judge.py: api_keys()`). Shell variables are ignored on purpose.
+API keys come only from the repo's `.env` (see REPRODUCE.md), or else `../agent-village/.env.local` (`core/judge.py: api_keys()`). Shell variables are ignored on purpose.
 
 ## Pipeline 1: Phase 2 message and decision labels (Table 1, Figures 1–2)
 

@@ -179,7 +179,7 @@ Run everything from the repo root. The modules need, in `../data/`:
 - Evidence logs in `../data/un-agentic/evidence-audit/logs/` (`uv run -m doom_loops.labels.evidence_log`).
 - For `boundary_feedback` only: Phase 2 items and primary labels in `../data/un-agentic/phase2/2026-11-02T2045Z/`. The
   upstream commands are in `docs/repo_map.md` ("Upstream pipeline shared by Figures 1–3"), under the new module names.
-- `ANTHROPIC_API_KEY` in `../agent-village/.env.local`, read by `doom_loops.core.judge.api_keys()`. Shell environment keys
+- `ANTHROPIC_API_KEY` in the repo's `.env` (see REPRODUCE.md), or else `../agent-village/.env.local`, read by `doom_loops.core.judge.api_keys()`. Shell environment keys
   are not used.
 
 Costs below are what the reports log (sum of per-call costs). Run `--dry-run` before any paid stage.
